@@ -126,7 +126,7 @@
   .workout-main-btn{min-width:76px;font-weight:800}
   .tools.is-paused{gap:8px;justify-content:center}
   .tools .pill-choice{padding:6px 16px;min-height:40px;font-weight:800}
-  @media(max-width:540px){.pill-label{display:none}.tools{gap:5px;padding:5px 6px}.tools .tbtn{padding:6px 9px;min-width:0}.timer-display{min-width:58px;padding:2px 0;font-size:1.1rem}.pill-stat{font-size:.82rem}}
+  @media(max-width:540px){.pill-label{display:none}.tools{gap:5px;padding:5px 6px}.tools .tbtn{padding:6px 9px;min-width:0;white-space:nowrap;font-size:.8rem}.tools .dial-btn{width:28px}.tools{gap:3px}.timer-display{min-width:58px;padding:2px 0;font-size:1.1rem}.pill-stat{font-size:.82rem}}
   /* Equipment toggle (weight / band) */
   .equip-row{margin-bottom:12px}
   .equip{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
@@ -352,7 +352,7 @@
 
   <!-- ================= PAGE 2: WORKOUT ================= -->
   <main id="page-workout" data-page="workout" hidden>
-  <button class="back-link" type="button" id="backToPlan">← View plan &amp; clips</button>
+  <button class="back-link" type="button" id="backToPlan">← View plan</button>
   <h2 class="page-title" tabindex="-1">Workout</h2>
 
   <div class="tools" id="pillBar" aria-label="Rest timer, workout time, progress and workout controls">
@@ -432,6 +432,8 @@
     ['data-sets','data-reps','data-weight-label','data-side-note'].forEach(function(a){
       if(card.hasAttribute(a)) step.setAttribute(a, card.getAttribute(a));
     });
+    /* Same clip as the plan card; copied before the click-to-play script adds its buttons */
+    step.appendChild(card.querySelector('.video').cloneNode(true));
     var body = el('div', 'step-body');
     var top = el('div', 'step-top');
     var title = el('div');
