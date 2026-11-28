@@ -1,0 +1,1103 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
+<link rel="icon" href="icons/icon-192.png" />
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
+<link rel="manifest" href="manifest.webmanifest" />
+<meta name="apple-mobile-web-app-title" content="Tennis Gym" />
+<title>Training Plan — Pro Tennis Gym Workout</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#f6f6f1; --surface:#ffffff; --surface2:#eef0e6; --ink:#171a15; --muted:#5c6257; --line:#dde0d2;
+    --accent:#2f6b1e; --accent-ink:#ffffff; --lime:#d9e021; --lime-ink:#171a15; --chip:#e8ead9;
+    --video-bg:#11130f; --shadow:0 10px 30px rgba(23,26,21,.08);
+  }
+  @media (prefers-color-scheme: dark){
+    :root{ --bg:#12140f; --surface:#1b1e17; --surface2:#23271e; --ink:#f0f2e9; --muted:#a9afa0; --line:#333829; --accent:#9bc53d; --accent-ink:#12140f; --lime:#d9e021; --chip:#2a2f22; --shadow:0 10px 30px rgba(0,0,0,.35); }
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:"Barlow",system-ui,sans-serif;line-height:1.55;-webkit-font-smoothing:antialiased}
+  a{color:var(--accent);font-weight:600}
+  button,[role="button"]{min-height:44px}
+  input{font-family:inherit}
+  .wrap{max-width:900px;margin:0 auto;padding:0 18px 56px}
+  /* Hero */
+  .hero{padding:28px 0 8px}
+  .kicker{display:inline-flex;align-items:center;gap:8px;background:var(--ink);color:var(--bg);font-weight:700;letter-spacing:.12em;text-transform:uppercase;font-size:.72rem;padding:7px 11px;border-radius:999px}
+  .kicker i{width:8px;height:8px;background:var(--lime);border-radius:50%;display:block}
+  h1{font-family:"Barlow Condensed",sans-serif;font-size:clamp(2.6rem,8vw,4.6rem);line-height:.92;letter-spacing:-.01em;text-transform:uppercase;margin:16px 0 10px;font-weight:700}
+  h1 span{color:var(--accent)}
+  .lede{font-size:1.12rem;color:var(--muted);max-width:640px;margin:0}
+  .meta{display:flex;flex-wrap:wrap;gap:8px;margin:18px 0 0}
+  .meta span{background:var(--chip);border:1px solid var(--line);padding:8px 12px;border-radius:999px;font-weight:600;font-size:.9rem}
+  .source{margin-top:14px;font-size:.92rem;color:var(--muted)}
+  /* Progress + timer bar */
+  .tools{position:sticky;top:8px;z-index:20;background:var(--surface);border:1px solid var(--line);border-radius:999px;box-shadow:var(--shadow);padding:6px 8px;margin:18px auto 0;width:max-content;max-width:100%;display:flex;align-items:center;gap:10px;flex-wrap:nowrap}
+  .tools .tbtn{padding:6px 16px;min-height:40px}
+  .pill-stat{display:flex;align-items:center;gap:4px;font-variant-numeric:tabular-nums;font-weight:700;font-size:.92rem;color:var(--muted);white-space:nowrap}
+  .pill-stat .pill-label{font-size:.68rem;font-weight:800;text-transform:uppercase;letter-spacing:.06em}
+  .pill-sep{width:1px;height:22px;background:var(--line);flex:0 0 auto}
+  .controls{background:var(--surface);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow);padding:14px;margin:14px 0 22px}
+  .tools-top{display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap}
+  .controls strong{font-family:"Barlow Condensed",sans-serif;font-size:1.25rem;letter-spacing:.02em;text-transform:uppercase}
+  .bar{height:10px;background:var(--surface2);border-radius:999px;overflow:hidden;margin-top:10px}
+  .bar i{display:block;height:100%;width:0%;background:var(--accent);transition:width .35s ease}
+  .workout-clock{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:12px;border-top:1px dashed var(--line);padding-top:12px}
+  .clock-label{font-weight:800;text-transform:uppercase;letter-spacing:.06em;font-size:.78rem;color:var(--muted)}
+  .clock-display{font-variant-numeric:tabular-nums;font-weight:800;font-size:1.5rem;min-width:104px;padding:2px 10px;border-radius:999px;background:var(--surface2);text-align:center}
+  .timer{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:12px;border-top:1px dashed var(--line);padding-top:12px}
+  .timer-display{font-variant-numeric:tabular-nums;font-weight:800;font-size:1.25rem;min-width:64px;padding:2px 8px;border-radius:999px;text-align:center}
+  .timer-display.expired{background:var(--lime);color:var(--lime-ink);animation:timerFlash .55s ease-in-out 6 alternate}
+  @keyframes timerFlash{from{transform:scale(1);background:var(--lime);color:var(--lime-ink)}to{transform:scale(1.1);background:var(--accent);color:var(--accent-ink)}}
+  @media (prefers-reduced-motion: reduce){.timer-display.expired{animation:none}}
+  .rest-over{display:none;align-items:center;gap:6px;background:var(--lime);color:var(--lime-ink);font-weight:800;font-size:.95rem;padding:8px 12px;border-radius:999px}
+  .rest-over.show{display:inline-flex}
+  .tbtn{border:1px solid var(--line);background:var(--surface2);color:var(--ink);border-radius:999px;padding:8px 14px;font-weight:700;cursor:pointer;font-family:inherit}
+  .tbtn.primary{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+  /* Sections */
+  .phase{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:20px;margin:18px 0;box-shadow:var(--shadow)}
+  .phase-head{display:flex;justify-content:space-between;gap:14px;align-items:flex-start;flex-wrap:wrap}
+  h2{font-family:"Barlow Condensed",sans-serif;text-transform:uppercase;font-size:1.9rem;line-height:1;margin:0;letter-spacing:.01em}
+  .phase-sub{color:var(--muted);margin:6px 0 0;font-weight:500}
+  .badge{background:var(--lime);color:var(--lime-ink);font-weight:800;padding:8px 11px;border-radius:999px;font-size:.85rem;white-space:nowrap}
+  .checklist{list-style:none;padding:0;margin:16px 0 0;display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  @media(max-width:640px){.checklist{grid-template-columns:1fr}}
+  .checklist li{background:var(--surface2);border-radius:12px;padding:12px 14px;font-weight:600}
+  .checklist li small{display:block;color:var(--muted);font-weight:500}
+  /* Steps */
+  .step{background:var(--surface);border:1px solid var(--line);border-radius:18px;overflow:hidden;margin:16px 0;box-shadow:var(--shadow)}
+  .step-body{padding:18px 18px 16px}
+  .step-top{display:flex;gap:14px;align-items:flex-start}
+  .num{flex:0 0 auto;width:46px;height:46px;border-radius:50%;background:var(--ink);color:var(--bg);display:grid;place-items:center;font-family:"Barlow Condensed",sans-serif;font-size:1.35rem;font-weight:700}
+  .step.done .num{background:var(--accent);color:var(--accent-ink)}
+  h3{margin:0;font-size:1.28rem;line-height:1.15}
+  .reps{font-weight:800;color:var(--accent);margin-top:3px}
+  .ex-progress{margin-left:auto;font-weight:800;font-size:.9rem;color:var(--muted);white-space:nowrap;padding-top:4px}
+  .step.done .ex-progress{color:var(--accent)}
+  .cue{margin:12px 0 0;background:var(--surface2);border-radius:12px;padding:12px 14px}
+  .cue b{text-transform:uppercase;letter-spacing:.08em;font-size:.72rem;display:block;margin-bottom:2px}
+  .video{background:var(--video-bg);width:100%;display:flex;justify-content:center}
+  .video video{width:min(100%,340px);aspect-ratio:9/16;max-height:540px;object-fit:cover;display:block;background:var(--video-bg)}
+  .step-foot{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:0 18px 18px}
+  .rest-note{font-size:.9rem;color:var(--muted);font-weight:600}
+  /* Set tracker */
+  .tracker{padding:14px 10px 4px;border-top:1px dashed var(--line);margin-top:2px}
+  .weight-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+  .weight-row label{font-weight:700;font-size:.92rem}
+  .weight-row input{width:92px;padding:9px 10px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);font-size:1rem;font-weight:600}
+  .weight-row .unit{color:var(--muted);font-weight:600;font-size:.9rem}
+  .side-note{margin:0 0 10px;color:var(--muted);font-size:.9rem;font-weight:600}
+  .set-row{display:flex;align-items:center;gap:6px;flex-wrap:nowrap;padding:6px 8px;border:1px solid var(--line);border-radius:12px;margin-bottom:8px;background:var(--surface)}
+  .set-row.set-done{background:var(--surface2);border-color:var(--accent)}
+  .set-name{font-weight:800;font-size:.85rem;white-space:nowrap;flex:0 0 auto}
+  .set-row input{width:46px;min-width:0;flex:0 1 auto;padding:6px 4px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);font-size:.9rem;font-weight:600;text-align:center}
+  .set-row .reps-word{color:var(--muted);font-weight:600;font-size:.75rem;white-space:nowrap;flex:0 0 auto}
+  .set-done-btn{margin-left:auto;flex:0 0 auto;white-space:nowrap;border:0;border-radius:999px;padding:6px 12px;font-weight:800;cursor:pointer;background:var(--ink);color:var(--bg);font-family:inherit;font-size:.85rem;min-height:38px}
+  .set-row.set-done .set-done-btn{background:var(--accent);color:var(--accent-ink)}
+  /* Summary */
+  .summary{display:none;background:var(--surface);border:2px solid var(--accent);border-radius:18px;padding:20px;margin:18px 0;box-shadow:var(--shadow)}
+  .summary.show{display:block}
+  .summary-time{font-family:"Barlow Condensed",sans-serif;font-size:2.6rem;line-height:1;font-weight:700}
+  .summary-time small{display:block;font-family:"Barlow",sans-serif;font-size:.85rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-bottom:4px}
+  .summary table{width:100%;border-collapse:collapse;margin-top:16px;font-size:.95rem}
+  .summary th{text-align:left;font-size:.75rem;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);padding:8px 8px;border-bottom:2px solid var(--line)}
+  .summary td{padding:9px 8px;border-bottom:1px solid var(--line);font-weight:600;vertical-align:top}
+  .summary td.n,.summary th.n{text-align:right;font-variant-numeric:tabular-nums}
+  .summary tfoot td{font-weight:800;border-bottom:0;border-top:2px solid var(--line)}
+  .summary-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
+  .howto{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:18px 0 4px}
+  @media(max-width:700px){.howto{grid-template-columns:1fr}}
+  .howto div{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px}
+  .howto b{display:block;margin-bottom:4px}
+  .howto p{margin:0;color:var(--muted);font-size:.95rem}
+  .safety{border:1px solid var(--line);background:var(--surface2);border-radius:14px;padding:16px;margin-top:18px}
+  .safety p{margin:6px 0 0;color:var(--muted)}
+  /* Dial + End in pill */
+  .dial-btn{width:32px;height:32px;min-height:32px;border-radius:50%;border:1px solid var(--line);background:var(--surface2);color:var(--ink);font-size:1.15rem;font-weight:800;line-height:1;display:grid;place-items:center;cursor:pointer;padding:0;flex:0 0 auto;font-family:inherit}
+  .dial-btn:active{background:var(--chip)}
+  .end-btn{background:var(--lime);color:var(--lime-ink);border-color:transparent;font-weight:800}
+  .tools .end-btn{padding:6px 13px;min-height:36px}
+  .workout-main-btn{min-width:76px;font-weight:800}
+  .tools.is-paused{gap:8px;justify-content:center}
+  .tools .pill-choice{padding:6px 16px;min-height:40px;font-weight:800}
+  @media(max-width:540px){.pill-label{display:none}.tools{gap:5px;padding:5px 6px}.tools .tbtn{padding:6px 10px}.timer-display{min-width:52px}}
+  /* Equipment toggle (weight / band) */
+  .equip-row{margin-bottom:12px}
+  .equip{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .seg{display:inline-flex;background:var(--surface2);border:1px solid var(--line);border-radius:999px;padding:2px;gap:2px}
+  .seg button{border:0;background:transparent;padding:6px 12px;border-radius:999px;font-weight:700;cursor:pointer;color:var(--muted);min-height:36px;font-family:inherit;font-size:.9rem}
+  .seg button.active{background:var(--ink);color:var(--bg)}
+  .equip-weight{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .equip-weight label{font-weight:700;font-size:.92rem}
+  .equip-weight input{width:92px;padding:9px 10px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);font-size:1rem;font-weight:600}
+  .equip-weight .unit{color:var(--muted);font-weight:600;font-size:.9rem}
+  .weight-note{flex:0 0 100%;color:var(--muted);font-size:.85rem;font-weight:600}
+  /* Set add/remove */
+  .set-controls{display:flex;align-items:center;gap:8px;padding:2px 0 12px}
+  .set-controls .tbtn{padding:6px 14px;min-height:38px}
+  .sets-count{color:var(--muted);font-weight:700;font-size:.9rem}
+  .tbtn:disabled,.stepper-btn:disabled{opacity:.35;cursor:default}
+  /* Plan-upfront section */
+  .plan-row{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;padding:13px 0;border-bottom:1px solid var(--line)}
+  .plan-row:last-child{border-bottom:0;padding-bottom:2px}
+  .plan-info{display:flex;gap:11px;align-items:center;flex:1 1 190px;min-width:0}
+  .plan-num{flex:0 0 auto;width:34px;height:34px;border-radius:50%;background:var(--ink);color:var(--bg);display:grid;place-items:center;font-family:"Barlow Condensed",sans-serif;font-size:1.05rem;font-weight:700}
+  .plan-name{font-weight:700;line-height:1.2}
+  .plan-sub{color:var(--muted);font-size:.88rem;font-weight:600}
+  .plan-sets{display:flex;align-items:center;gap:8px}
+  .stepper-btn{width:38px;height:38px;min-height:38px;border-radius:50%;border:1px solid var(--line);background:var(--surface2);color:var(--ink);font-size:1.2rem;font-weight:800;line-height:1;display:grid;place-items:center;cursor:pointer;padding:0;font-family:inherit}
+  .plan-sets-val{font-weight:800;min-width:18px;text-align:center;font-variant-numeric:tabular-nums}
+  .plan-sets-word{color:var(--muted);font-weight:600;font-size:.9rem}
+  .plan-equip{flex:1 1 230px;display:flex;justify-content:flex-end}
+  @media(max-width:640px){.plan-equip{justify-content:flex-start}}
+  .plan-bw{color:var(--muted);font-weight:600;font-size:.92rem}
+  /* Per-set load (each set row has its own total weight / band) */
+  .set-load{display:flex;align-items:center;gap:4px;flex:1 1 auto;min-width:0}
+  .set-load input{width:54px;min-width:36px;flex:1 1 auto;padding:6px 4px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);font-size:.9rem;font-weight:600;text-align:center}
+  .set-load .unit{color:var(--muted);font-weight:600;font-size:.7rem;white-space:nowrap;flex:0 0 auto}
+  .set-load-band{flex:1 1 auto;min-width:0}
+  .set-load-band button{padding:4px 6px;min-height:32px;font-size:.75rem;white-space:nowrap;flex:1 1 auto;min-width:0}
+  @media(max-width:400px){
+    .set-row{gap:4px;padding:6px 6px}
+    .set-name{font-size:.8rem}
+    .set-row input{width:40px}
+    .set-load input{width:46px}
+    .set-done-btn{padding:6px 10px}
+    .set-load-band button{padding:4px 4px;font-size:.72rem}
+  }
+  .equip-hint{color:var(--muted);font-size:.86rem;font-weight:600}
+  .plan-label{flex:0 0 100%;font-size:.7rem;font-weight:800;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+  .plan-sets{flex-wrap:wrap}
+  .summary td.detail{font-weight:500;font-size:.9rem;line-height:1.45}
+  @media(max-width:540px){.summary th,.summary td{padding:7px 5px;font-size:.86rem}}
+  footer{color:var(--muted);font-size:.92rem;padding-top:10px}
+  .video{position:relative}
+  .vtoggle{position:absolute;inset:0;width:100%;border:0;margin:0;padding:12px;background:transparent;cursor:pointer;display:flex;align-items:center;justify-content:center}
+  .vtoggle span{background:rgba(0,0,0,.7);color:#fff;font:700 1rem "Barlow",system-ui,sans-serif;padding:10px 18px;border-radius:999px}
+  .vtoggle.playing{align-items:flex-end;justify-content:flex-end}
+  .vtoggle.playing span{font-size:.82rem;padding:6px 12px}
+  .vtoggle:focus-visible{outline:3px solid var(--lime);outline-offset:-3px}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="hero">
+    <span class="kicker"><i></i> Joaquin Bianchi · Road to 800 ATP</span>
+    <h1>Strong. Explosive.<br><span>Fast on court.</span></h1>
+    <p class="lede">A pro tennis gym session turned into a follow-along plan — 10 exercises in 4 blocks. Each step loops a 2-second clip cut straight from the original reel. Log every set as you go: reps, weight, and the clock — then get a full summary when you finish.</p>
+    <div class="meta"><span>⏱ ~60–75 min</span><span id="metaSets">4 blocks · 10 exercises · 40 sets</span><span>Effort: leave 2–3 reps in reserve</span><span>Gym equipment needed</span></div>
+    <p class="source">Source workout: <a href="https://www.instagram.com/reel/DgP0ntiRCP0/" target="_blank" rel="noopener">Joaquin Bianchi on Instagram — “Gym Workout As a Pro Tennis Player”</a> · Punta Cana</p>
+  </header>
+
+  <div class="tools" id="pillBar" aria-label="Rest timer, workout time, progress and workout controls">
+    <button class="dial-btn pill-normal" id="dialMinus" type="button" aria-label="Rest time minus 5 seconds" title="Rest −5s">−</button>
+    <span class="timer-display pill-normal" id="timerDisplay">00:45</span>
+    <button class="dial-btn pill-normal" id="dialPlus" type="button" aria-label="Rest time plus 5 seconds" title="Rest +5s">+</button>
+    <button class="tbtn primary pill-normal" id="timerToggle">Start rest</button>
+    <span class="pill-sep pill-normal" aria-hidden="true"></span>
+    <span class="pill-stat pill-normal" title="Total workout time"><span class="pill-label">Time</span><span id="pillClock">00:00</span></span>
+    <span class="pill-stat pill-normal" title="Sets done"><span class="pill-label">Sets</span><span id="pillProgress">0/40</span></span>
+    <span class="pill-sep pill-normal" aria-hidden="true"></span>
+    <button class="tbtn primary workout-main-btn pill-normal" id="workoutMainBtn" type="button">Start</button>
+    <button class="tbtn primary pill-choice" id="pillResume" type="button" style="display:none">Resume</button>
+    <button class="tbtn end-btn pill-choice" id="pillDone" type="button" style="display:none">Done</button>
+  </div>
+
+  <div class="controls" aria-label="Progress, workout clock and rest settings">
+    <div class="tools-top"><strong>Your progress</strong><span id="progressText">0 of 40 sets done</span></div>
+    <div class="bar"><i id="progressBar"></i></div>
+    <div class="workout-clock">
+      <span class="clock-label">Workout time</span>
+      <span class="clock-display" id="clockDisplay">00:00</span>
+      <button class="tbtn primary" id="workoutToggle">Start workout</button>
+      <button class="tbtn end-btn" id="workoutDoneBtn" type="button" style="display:none">Done — end workout</button>
+      <button class="tbtn" id="workoutReset">Reset all</button>
+      <span style="color:var(--muted);font-weight:600;font-size:.9rem">Clock also starts automatically on your first set</span>
+    </div>
+    <div class="timer">
+      <span class="clock-label">Rest length</span>
+      <button class="tbtn" data-secs="30">30s</button>
+      <button class="tbtn" data-secs="45">45s</button>
+      <button class="tbtn" data-secs="60">60s</button>
+      <button class="tbtn" id="timerReset">Reset timer</button>
+      <span class="rest-over" id="restOverMsg" role="alert" aria-live="assertive">🔔 Rest over — go!</span>
+    </div>
+  </div>
+
+  <div class="howto">
+    <div><b>🎾 Pick your load</b><p>No weights were given in the reel. Choose a load where the last reps are hard but clean — set the starting weight (or band) for each exercise upfront in “Plan your workout” below, then adjust it set by set as you go.</p></div>
+    <div><b>🔁 Log set by set</b><p>Every set row has its own reps, total weight (or band) and Done button. Adjust any of them for that set only, then tap Done — your rest timer starts.</p></div>
+    <div><b>▶️ Watch first</b><p>Each step loops a 2-sec clip from the reel itself, showing the move exactly as he does it.</p></div>
+  </div>
+
+  <!-- PLAN UPFRONT -->
+  <section class="phase" id="planSection">
+    <div class="phase-head"><div><h2>Plan your workout</h2><p class="phase-sub">Set the starting point for each exercise — starting sets and starting total weight (or starting band). These values only seed your set rows: once you are training, every set keeps its own reps, weight and band, and changing the plan will not overwrite sets you have already edited.</p></div><span class="badge">Before you start</span></div>
+    <div id="planList"></div>
+  </section>
+
+  <!-- WARM-UP -->
+  <section class="phase">
+    <div class="phase-head"><div><h2>Warm-up</h2><p class="phase-sub">Get blood flowing and joints ready — don’t skip this before heavy squats and jumps.</p></div><span class="badge">5–8 min</span></div>
+    <ul class="checklist">
+      <li>Light cardio<small>2–3 min bike, row, jog or skipping</small></li>
+      <li>Leg swings<small>Front-to-back + side-to-side, 10 each way per leg</small></li>
+      <li>Bodyweight squats<small>10–15 slow reps, full depth you can control</small></li>
+      <li>Arm circles<small>10 forward + 10 backward, small to large</small></li>
+    </ul>
+  </section>
+
+  <!-- BLOCK 1 -->
+  <section>
+    <div class="phase" style="margin-bottom:6px"><div class="phase-head"><div><h2>Block 1 — Power base</h2><p class="phase-sub">Strength + lateral explosiveness. Alternate the 3 moves.</p></div><span class="badge">6 reps · 4 rounds · Rest 60–90s</span></div></div>
+
+    <article class="step" data-step data-sets="4" data-reps="6" data-weight-label="Total weight (lb)">
+      <div class="video"><video src="clips/01-squat.mp4" poster="posters/01-squat.jpg" muted loop playsinline preload="none" aria-label="Barbell Back Squat — 2-second clip from the original reel, looping"></video></div>
+      <div class="step-body"><div class="step-top"><span class="num">1</span><div><h3>Barbell Back Squat</h3><div class="reps">6 reps · 4 rounds</div></div><span class="ex-progress">0/4 sets</span></div><p class="cue"><b>Form cue</b>Brace, hips and chest rise together.</p></div>
+      <div class="tracker"></div>
+      <div class="step-foot"><span class="rest-note">Rest 60–90s between rounds</span></div>
+    </article>
+
+    <article class="step" data-step data-sets="4" data-reps="6">
+      <div class="video"><video src="clips/02-lateral-bounds.mp4" poster="posters/02-lateral-bounds.jpg" muted loop playsinline preload="none" aria-label="Lateral Bounds — 2-second clip from the original reel, looping"></video></div>
+      <div class="step-body"><div class="step-top"><span class="num">2</span><div><h3>Lateral Bounds</h3><div class="reps">6 reps · 4 rounds</div></div><span class="ex-progress">0/4 sets</span></div><p class="cue"><b>Form cue</b>Land soft on one leg, knee over toes, stick the landing.</p></div>
+      <div class="tracker"></div>
+      <div class="step-foot"><span class="rest-note">Explosive — reset fully between reps · Bodyweight, no weight to log</span></div>
+    </article>
+
+    <article class="step" data-step data-sets="4" data-reps="6" data-weight-label="Total weight (lb)" data-side-note="Reps are per leg — one set row covers both legs.">
+      <div class="video"><video src="clips/03-single-leg-rdl.mp4" poster="posters/03-single-leg-rdl.jpg" muted loop playsinline preload="none" aria-label="Single-Leg Romanian Deadlift — 2-second clip from the original reel, looping"></video></div>
+      <div class="step-body"><div class="step-top"><span class="num">3</span><div><h3>Single-Leg Romanian Deadlift</h3><div class="reps">6 reps per leg · 4 rounds</div></div><span class="ex-progress">0/4 sets</span></div><p class="cue"><b>Form cue</b>Hinge at hips, flat back, hips square.</p></div>
+      <div class="tracker"></div>
+      <div class="step-foot"><span class="rest-note">Do both legs before the next round</span></div>
+    </article>
+  </section>
+
+  <!-- BLOCK 2 -->
+  <section>
+    <div class="phase" style="margin-bottom:6px"><div class="phase-head"><div><h2>Block 2 — Press, rotate, split</h2><p class="phase-sub">Single-arm strength, core rotation, and single-leg power.</p></div><span class="badge">4 sets each · Rest 60–90s</span></div></div>
+
+    <article class="step" data-step data-sets="4" data-reps="6" data-weight-label="Total weight (lb)" data-side-note="Reps are per arm — one set row covers both arms.">
+      <div class="video"><video src="clips/04-overhead-press.mp4" poster="posters/04-overhead-press.jpg" muted loop playsinline preload="none" aria-label="Single-Arm Dumbbell Overhead Press — 2-second clip from the original reel, looping"></video></div>
+      <div class="step-body"><div class="step-top"><span class="num">4</span><div><h3>Single-Arm Dumbbell Overhead Press</h3><div class="reps">6 reps per arm · 4 sets</div></div><span class="ex-progress">0/4 sets</span></div><p class="cue"><b>Form cue</b>Squeeze glutes, press straight up, no back arch.</p></div>
+      <div class="tracker"></div>
+      <div class="step-foot"><span class="rest-note">Rest 60–90s between sets</span></div>
+    </article>
+
+    <article class="step" data-step data-sets="4" data-reps="20" data-weight-label="Total weight (lb)">
+      <div class="video"><video src="clips/05-plate-twists.mp4" poster="posters/05-plate-twists.jpg" muted loop playsinline preload="none" aria-label="Plate Twists — 2-second clip from the original reel, looping"></video></div>
+      <div class="step-body"><div class="step-top"><span class="num">5</span><div><h3>Plate Twists</h3><div class="reps">20 reps · 4 sets</div></div><span class="ex-progress">0/4 sets</span></div><p class="cue"><b>Form cue</b>Rotate from the trunk, plate close to chest.</p></div>
+      <div class="tracker"></div>
+      <div class="step-foot"><span class="rest-note">The one high-rep move in this block</span></div>
+    </article>
+
+    <article class="step" data-step data-sets="4" data-reps="6" data-weight-label="Total weight (lb)" data-side-note="Reps are per leg — one set row covers both legs.">
+      <div class="video"><video src="clips/06-bulgarian-split-squat.mp4" poster="posters/06-bulgarian-split-squat.jpg" muted loop playsinline preload="none" aria-label="Bulgarian Split Squat — 2-second clip from the original reel, looping"></video></div>
+      <div class="step-body"><div class="step-top"><span class="num">6</span><div><h3>Bulgarian Split Squat — with dumbbells</h3><div class="reps">6 reps per leg · 4 sets</div></div><span class="ex-progress">0/4 sets</span></div><p class="cue"><b>Form cue</b>Front foot far enough forward, drive through front foot.</p></div>
+      <div class="tracker"></div>
+      <div class="step-foot"><span class="rest-note">Rest 60–90s between sets</span></div>
+    </article>
+  </section>
+
+  <!-- BLOCK 3 -->
+  <section>
+    <div class="phase" style="margin-bottom:6px"><div class="phase-head"><div><h2>Block 3 — Push &amp; pull</h2><p class="phase-sub">Classic upper-body strength pairing.</p></div><span class="badge">10 reps · 4 rounds · Rest 45–60s</span></div></div>
+
+    <article class="step" data-step data-sets="4" data-reps="10" data-weight-label="Total weight (lb)">
+      <div class="video"><video src="clips/07-dumbbell-bench-press.mp4" poster="posters/07-dumbbell-bench-press.jpg" muted loop playsinline preload="none" aria-label="Dumbbell Bench Press — 2-second clip from the original reel, looping"></video></div>
+      <div class="step-body"><div class="step-top"><span class="num">7</span><div><h3>Dumbbell Bench Press</h3><div class="reps">10 reps · 4 rounds</div></div><span class="ex-progress">0/4 sets</span></div><p class="cue"><b>Form cue</b>Shoulder blades pinched, elbows ~45 degrees.</p></div>
+      <div class="tracker"></div>
+      <div class="step-foot"><span class="rest-note">Rest 45–60s between rounds</span></div>
+    </article>
+
+    <article class="step" data-step data-sets="4" data-reps="10" data-weight-label="Total weight (lb)" data-side-note="Reps are per arm — one set row covers both arms.">
+      <div class="video"><video src="clips/08-dumbbell-row.mp4" poster="posters/08-dumbbell-row.jpg" muted loop playsinline preload="none" aria-label="Single-Arm Dumbbell Row — 2-second clip from the original reel, looping"></video></div>
+      <div class="step-body"><div class="step-top"><span class="num">8</span><div><h3>Single-Arm Dumbbell Row</h3><div class="reps">10 reps per arm · 4 rounds</div></div><span class="ex-progress">0/4 sets</span></div><p class="cue"><b>Form cue</b>Flat back, drive elbow to hip, no torso twist.</p></div>
+      <div class="tracker"></div>
+      <div class="step-foot"><span class="rest-note">Rest 45–60s between rounds</span></div>
+    </article>
+  </section>
+
+  <!-- BLOCK 4 -->
+  <section>
+    <div class="phase" style="margin-bottom:6px"><div class="phase-head"><div><h2>Block 4 — Rotational core</h2><p class="phase-sub">Finish with the rotation power tennis strokes are built on.</p></div><span class="badge">10 reps · 4 rounds · Rest 45–60s</span></div></div>
+
+    <article class="step" data-step data-sets="4" data-reps="10" data-weight-label="Total weight (lb)" data-side-note="Reps are per side — one set row covers both sides.">
+      <div class="video"><video src="clips/09-kneeling-cable-chop.mp4" poster="posters/09-kneeling-cable-chop.jpg" muted loop playsinline preload="none" aria-label="Kneeling Cable Chop — 2-second clip from the original reel, looping"></video></div>
+      <div class="step-body"><div class="step-top"><span class="num">9</span><div><h3>Kneeling Cable Chop</h3><div class="reps">10 reps per side · 4 rounds</div></div><span class="ex-progress">0/4 sets</span></div><p class="cue"><b>Form cue</b>Hips still, pull diagonally across to opposite hip.</p></div>
+      <div class="tracker"></div>
+      <div class="step-foot"><span class="rest-note">Rest 45–60s between rounds</span></div>
+    </article>
+
+    <article class="step" data-step data-sets="4" data-reps="10" data-weight-label="Total weight (lb)" data-side-note="Reps are per side — one set row covers both sides.">
+      <div class="video"><video src="clips/10-standing-cable-pull.mp4" poster="posters/10-standing-cable-pull.jpg" muted loop playsinline preload="none" aria-label="Standing Rotational Cable Pull — 2-second clip from the original reel, looping"></video></div>
+      <div class="step-body"><div class="step-top"><span class="num">10</span><div><h3>Standing Rotational Cable Pull</h3><div class="reps">10 reps per side · 4 rounds</div></div><span class="ex-progress">0/4 sets</span></div><p class="cue"><b>Form cue</b>Rotate through hips and upper back, arms guide.</p></div>
+      <div class="tracker"></div>
+      <div class="step-foot"><span class="rest-note">Last move — nice work 🎾</span></div>
+    </article>
+  </section>
+
+  <!-- SUMMARY -->
+  <section class="summary" id="summaryPanel" aria-label="Workout summary">
+    <div class="phase-head">
+      <div class="summary-time"><small>Total workout time</small><span id="summaryTime">00:00</span></div>
+      <span class="badge" id="summaryBadge">🎉 Workout complete</span>
+    </div>
+    <table>
+      <thead><tr><th>Exercise</th><th class="n">Sets</th><th class="n">Total reps</th><th>Set by set — reps @ total weight / band</th></tr></thead>
+      <tbody id="summaryBody"></tbody>
+      <tfoot><tr><td>Total</td><td class="n" id="summarySetsTotal">—</td><td class="n" id="summaryRepsTotal">—</td><td class="n">—</td></tr></tfoot>
+    </table>
+    <div class="summary-actions">
+      <button class="tbtn primary" id="summaryReset">Finish &amp; reset — start over</button>
+    </div>
+  </section>
+
+  <!-- COOL-DOWN -->
+  <section class="phase">
+    <div class="phase-head"><div><h2>Cool-down</h2><p class="phase-sub">Bring your heart rate down and restore range of motion.</p></div><span class="badge">5 min</span></div>
+    <ul class="checklist">
+      <li>Easy breathing<small>1–2 min slow nasal breathing, walk it out</small></li>
+      <li>Quad stretch<small>30–45s per side, knees together</small></li>
+      <li>Hip-flexor stretch<small>30–45s per side, tall torso</small></li>
+      <li>Hamstring stretch<small>30–45s per side, flat back</small></li>
+      <li>Thoracic rotations<small>6–8 slow reps per side, open-book style</small></li>
+    </ul>
+    <div class="safety"><strong>⚠️ Train smart</strong><p>Stop and modify any move if you feel sharp pain. This plan is general training information from a public workout video — it isn’t medical advice. If you’re new to lifting, get a coach to check your squat and hinge form first.</p></div>
+  </section>
+
+  <footer>Built from Joaquin Bianchi’s reel — <a href="https://www.instagram.com/reel/DgP0ntiRCP0/" target="_blank" rel="noopener">instagram.com/reel/DgP0ntiRCP0</a>. Every clip above is a 2-second cut from that reel, looping in place.</footer>
+</div>
+
+<script>
+(function(){
+  var steps = Array.prototype.slice.call(document.querySelectorAll('[data-step]'));
+  var bar = document.getElementById('progressBar');
+  var text = document.getElementById('progressText');
+  var summaryPanel = document.getElementById('summaryPanel');
+  var summaryBody = document.getElementById('summaryBody');
+  var summaryTime = document.getElementById('summaryTime');
+  var summaryBadge = document.getElementById('summaryBadge');
+  var workoutEnded = false;
+
+  /* ---------- Workout elapsed clock ---------- */
+  var clockDisplay = document.getElementById('clockDisplay');
+  var workoutToggle = document.getElementById('workoutToggle');
+  var workoutMainBtn = document.getElementById('workoutMainBtn');
+  var pillBar = document.getElementById('pillBar');
+  var pillResumeBtn = document.getElementById('pillResume');
+  var workoutDoneBtn = document.getElementById('workoutDoneBtn');
+  var clockTimer = null, clockStartStamp = 0, clockAccum = 0, clockFinished = false, finishElapsed = 0;
+  var workoutState = 'idle'; /* idle | running | paused | finished */
+  function clockElapsedMs(){
+    if(clockFinished) return finishElapsed;
+    return clockAccum + (clockTimer ? (Date.now() - clockStartStamp) : 0);
+  }
+  function fmtDur(ms){
+    var s = Math.floor(ms/1000);
+    var h = Math.floor(s/3600), m = Math.floor((s%3600)/60), r = s%60;
+    var mm = (h>0 && m<10 ? '0':'') + m, rr = (r<10?'0':'')+r;
+    return h>0 ? h + ':' + mm + ':' + rr : mm + ':' + rr;
+  }
+  function renderClock(){ var v = fmtDur(clockElapsedMs()); clockDisplay.textContent = v; var pc = document.getElementById('pillClock'); if(pc) pc.textContent = v; }
+  function syncWorkoutUI(){
+    var isPaused = workoutState === 'paused';
+    var isRunning = workoutState === 'running';
+    var isFinished = workoutState === 'finished';
+    var isIdle = workoutState === 'idle';
+    if(pillBar){
+      pillBar.classList.toggle('is-paused', isPaused);
+      pillBar.querySelectorAll('.pill-normal').forEach(function(el){ el.style.display = isPaused ? 'none' : ''; });
+      pillBar.querySelectorAll('.pill-choice').forEach(function(el){ el.style.display = isPaused ? '' : 'none'; });
+    }
+    if(workoutMainBtn){
+      if(isIdle) workoutMainBtn.textContent = 'Start';
+      else if(isRunning) workoutMainBtn.textContent = 'Pause';
+      else if(isPaused) workoutMainBtn.textContent = 'Pause';
+      else if(isFinished) workoutMainBtn.textContent = 'Done';
+      workoutMainBtn.disabled = isFinished;
+      workoutMainBtn.style.opacity = isFinished ? '.55' : '';
+    }
+    if(workoutToggle){
+      if(isIdle) workoutToggle.textContent = 'Start workout';
+      else if(isRunning) workoutToggle.textContent = 'Pause';
+      else if(isPaused) workoutToggle.textContent = 'Resume';
+      else if(isFinished) workoutToggle.textContent = 'Workout done';
+      workoutToggle.disabled = isFinished;
+      workoutToggle.style.opacity = isFinished ? '.55' : '';
+    }
+    if(workoutDoneBtn) workoutDoneBtn.style.display = isPaused ? '' : 'none';
+  }
+  function startClock(){
+    /* Only idle -> running. Paused resumes only via Resume; finished needs Reset. */
+    if(workoutState !== 'idle') return;
+    workoutState = 'running';
+    clockStartStamp = Date.now();
+    if(clockTimer) clearInterval(clockTimer);
+    clockTimer = setInterval(renderClock, 500);
+    syncWorkoutUI();
+    renderClock();
+  }
+  function pauseWorkoutClock(){
+    if(workoutState !== 'running') return;
+    if(clockTimer){ clockAccum += Date.now() - clockStartStamp; clearInterval(clockTimer); clockTimer = null; }
+    workoutState = 'paused';
+    syncWorkoutUI();
+    renderClock();
+  }
+  function resumeWorkoutClock(){
+    if(workoutState !== 'paused') return;
+    workoutState = 'running';
+    clockStartStamp = Date.now();
+    if(clockTimer) clearInterval(clockTimer);
+    clockTimer = setInterval(renderClock, 500);
+    syncWorkoutUI();
+    renderClock();
+  }
+  function finishWorkoutClock(){
+    if(workoutState === 'finished') { syncWorkoutUI(); return; }
+    finishElapsed = clockElapsedMs();
+    clockFinished = true;
+    if(clockTimer){ clearInterval(clockTimer); clockTimer = null; }
+    clockAccum = finishElapsed;
+    workoutState = 'finished';
+    syncWorkoutUI();
+    renderClock();
+  }
+  if(workoutMainBtn) workoutMainBtn.addEventListener('click', function(){ ensureAudio(); if(workoutState === 'idle') startClock(); else if(workoutState === 'running') pauseWorkoutClock(); });
+  if(pillResumeBtn) pillResumeBtn.addEventListener('click', function(){ ensureAudio(); resumeWorkoutClock(); });
+  workoutToggle.addEventListener('click', function(){ ensureAudio(); if(workoutState === 'running') pauseWorkoutClock(); else if(workoutState === 'paused') resumeWorkoutClock(); else if(workoutState === 'idle') startClock(); });
+
+  /* ---------- Planning state: starting values only ----------
+     step._plan holds the STARTING sets / total weight / band from the
+     "Plan your workout" section. Set rows are seeded from it, but once
+     a row is edited its own values always win — plan changes only flow
+     into rows the user has not touched yet. */
+  function buildPlanEquip(step){
+    var p = step._plan;
+    var wrap = document.createElement('div'); wrap.className = 'equip';
+    var seg = document.createElement('div'); seg.className = 'seg'; seg.setAttribute('role','group'); seg.setAttribute('aria-label','Starting equipment: weight or resistance band');
+    [['weight','Weight'],['band','Band']].forEach(function(pair){
+      var b = document.createElement('button');
+      b.type = 'button'; b.textContent = pair[1]; b.setAttribute('data-pmode', pair[0]);
+      b.addEventListener('click', function(){
+        p.mode = pair[0];
+        step._mode = p.mode;
+        refreshPlan(step); refreshExerciseMode(step);
+        if(summaryPanel.classList.contains('show')) buildSummary();
+      });
+      seg.appendChild(b);
+    });
+    wrap.appendChild(seg);
+    var wWrap = document.createElement('div'); wWrap.className = 'equip-weight';
+    var wId = 'pw-' + Math.random().toString(36).slice(2,8);
+    var lab = document.createElement('label'); lab.setAttribute('for', wId); lab.textContent = 'Starting total weight (lb)';
+    wWrap.appendChild(lab);
+    var inp = document.createElement('input');
+    inp.type = 'number'; inp.min = '0'; inp.step = 'any'; inp.inputMode = 'decimal';
+    inp.placeholder = 'optional'; inp.id = wId; inp.className = 'weight-input';
+    inp.setAttribute('aria-label', 'Starting total weight in pounds');
+    inp.addEventListener('input', function(){ p.weight = inp.value; seedUntouchedRows(step); });
+    wWrap.appendChild(inp);
+    wrap.appendChild(wWrap);
+    var bandWrap = document.createElement('div'); bandWrap.className = 'seg equip-band'; bandWrap.setAttribute('role','group'); bandWrap.setAttribute('aria-label','Starting band resistance');
+    ['Light','Medium','Heavy'].forEach(function(lv){
+      var b = document.createElement('button');
+      b.type = 'button'; b.textContent = lv; b.setAttribute('data-pband', lv);
+      b.addEventListener('click', function(){ p.band = lv; refreshPlan(step); seedUntouchedRows(step); });
+      bandWrap.appendChild(b);
+    });
+    wrap.appendChild(bandWrap);
+    return wrap;
+  }
+  function refreshPlan(step){
+    var p = step._plan; if(!p) return;
+    step._planUis.forEach(function(eq){
+      eq.querySelectorAll('[data-pmode]').forEach(function(b){
+        var on = b.getAttribute('data-pmode') === p.mode;
+        b.classList.toggle('active', on); b.setAttribute('aria-pressed', on ? 'true' : 'false');
+      });
+      var ww = eq.querySelector('.equip-weight'); if(ww) ww.style.display = p.mode === 'weight' ? 'flex' : 'none';
+      var bw = eq.querySelector('.equip-band'); if(bw) bw.style.display = p.mode === 'band' ? 'inline-flex' : 'none';
+      eq.querySelectorAll('[data-pband]').forEach(function(b){ b.classList.toggle('active', b.getAttribute('data-pband') === p.band); });
+      var inp = eq.querySelector('.weight-input');
+      if(inp && document.activeElement !== inp && inp.value !== p.weight) inp.value = p.weight;
+    });
+  }
+  /* Push the plan's starting values into set rows the user has not edited yet. */
+  function seedUntouchedRows(step){
+    if(!step._plan) return;
+    step.querySelectorAll('.set-row').forEach(function(row){
+      if(!row._weightTouched) row._weight = step._plan.weight;
+      if(!row._bandTouched) row._band = step._plan.band;
+      syncRowLoad(step, row);
+    });
+  }
+  /* ---------- Per-exercise toggle: which kind of field each set row shows ---------- */
+  function buildExerciseToggle(step){
+    var wrap = document.createElement('div'); wrap.className = 'equip';
+    var seg = document.createElement('div'); seg.className = 'seg'; seg.setAttribute('role','group'); seg.setAttribute('aria-label','Equipment for this exercise: weight or resistance band');
+    [['weight','Weight'],['band','Band']].forEach(function(pair){
+      var b = document.createElement('button');
+      b.type = 'button'; b.textContent = pair[1]; b.setAttribute('data-emode', pair[0]);
+      b.addEventListener('click', function(){
+        step._mode = pair[0];
+        refreshExerciseMode(step);
+        if(summaryPanel.classList.contains('show')) buildSummary();
+      });
+      seg.appendChild(b);
+    });
+    wrap.appendChild(seg);
+    var hint = document.createElement('span'); hint.className = 'equip-hint';
+    hint.textContent = 'Every set below has its own reps and total weight / band — change them set by set as you go.';
+    wrap.appendChild(hint);
+    return wrap;
+  }
+  function refreshExerciseMode(step){
+    if(!step._toggleUis) return;
+    step._toggleUis.forEach(function(eq){
+      eq.querySelectorAll('[data-emode]').forEach(function(b){
+        var on = b.getAttribute('data-emode') === step._mode;
+        b.classList.toggle('active', on); b.setAttribute('aria-pressed', on ? 'true' : 'false');
+      });
+    });
+    step.querySelectorAll('.set-row').forEach(function(row){ syncRowLoad(step, row); });
+  }
+  function syncRowLoad(step, row){
+    var wEl = row.querySelector('.set-load-weight');
+    var bEl = row.querySelector('.set-load-band');
+    if(wEl) wEl.style.display = step._mode === 'weight' ? 'flex' : 'none';
+    if(bEl) bEl.style.display = step._mode === 'band' ? 'inline-flex' : 'none';
+    var inp = row.querySelector('.set-weight-input');
+    if(inp && document.activeElement !== inp && inp.value !== row._weight) inp.value = row._weight;
+    row.querySelectorAll('[data-sband]').forEach(function(b){ b.classList.toggle('active', b.getAttribute('data-sband') === row._band); });
+  }
+    /* ---------- Set rows (add / remove, 1–8 per exercise) ---------- */
+  var totalSets = 0;
+  function makeSetRow(step, seed){
+    seed = seed || {};
+    var row = document.createElement('div'); row.className = 'set-row';
+    row._weight = (seed.weight != null ? String(seed.weight) : '');
+    row._band = seed.band || 'Medium';
+    row._weightTouched = !!seed.weightTouched;
+    row._bandTouched = !!seed.bandTouched;
+    row._doneMode = null;
+    var name = document.createElement('span'); name.className = 'set-name';
+    var input = document.createElement('input');
+    input.type = 'number'; input.min = '0'; input.step = '1'; input.inputMode = 'numeric';
+    var target = (seed.reps != null ? seed.reps : (parseInt(step.getAttribute('data-reps'),10) || 0));
+    input.value = target; input.className = 'reps-input'; input.setAttribute('data-target', target);
+    var word = document.createElement('span'); word.className = 'reps-word'; word.textContent = 'reps';
+    row.appendChild(name); row.appendChild(input); row.appendChild(word);
+    if(step.getAttribute('data-weight-label')){
+      var wWrap = document.createElement('div'); wWrap.className = 'set-load set-load-weight';
+      var wInp = document.createElement('input');
+      wInp.type = 'number'; wInp.min = '0'; wInp.step = 'any'; wInp.inputMode = 'decimal';
+      wInp.placeholder = 'total lb'; wInp.className = 'set-weight-input';
+      wInp.value = row._weight;
+      wInp.setAttribute('aria-label', 'Total weight (lb) for this set');
+      wInp.addEventListener('input', function(){
+        row._weight = wInp.value; row._weightTouched = true;
+        if(summaryPanel.classList.contains('show')) buildSummary();
+      });
+      var unit = document.createElement('span'); unit.className = 'unit'; unit.textContent = 'lb total';
+      wWrap.appendChild(wInp); wWrap.appendChild(unit);
+      row.appendChild(wWrap);
+      var bWrap = document.createElement('div'); bWrap.className = 'seg set-load-band'; bWrap.setAttribute('role','group'); bWrap.setAttribute('aria-label','Band resistance for this set');
+      ['Light','Medium','Heavy'].forEach(function(lv){
+        var b = document.createElement('button');
+        b.type = 'button'; b.textContent = lv; b.setAttribute('data-sband', lv);
+        b.addEventListener('click', function(){
+          row._band = lv; row._bandTouched = true;
+          syncRowLoad(step, row);
+          if(summaryPanel.classList.contains('show')) buildSummary();
+        });
+        bWrap.appendChild(b);
+      });
+      row.appendChild(bWrap);
+    }
+    var btn = document.createElement('button');
+    btn.type = 'button'; btn.className = 'set-done-btn'; btn.textContent = 'Done';
+    row.appendChild(btn);
+    btn.addEventListener('click', function(){
+      var wasDone = row.classList.contains('set-done');
+      row.classList.toggle('set-done');
+      btn.textContent = row.classList.contains('set-done') ? 'Done ✓' : 'Done';
+      if(!wasDone){
+        row._doneMode = step._mode;
+        startClock();
+        var nowComplete = updateProgress();
+        if(!nowComplete && !workoutEnded) startRestTimer();
+      } else {
+        row._doneMode = null;
+        updateProgress();
+      }
+    });
+    input.addEventListener('input', function(){ if(summaryPanel.classList.contains('show')) buildSummary(); });
+    syncRowLoad(step, row);
+    return row;
+  }
+    function renumberSets(step){
+    var rows = step.querySelectorAll('.set-row');
+    rows.forEach(function(r, i){
+      r.querySelector('.set-name').textContent = 'Set ' + (i+1);
+      r.querySelector('.reps-input').setAttribute('aria-label', 'Reps for set ' + (i+1));
+      var wi = r.querySelector('.set-weight-input');
+      if(wi) wi.setAttribute('aria-label', 'Total weight (lb) for set ' + (i+1));
+      var bg = r.querySelector('.set-load-band');
+      if(bg) bg.setAttribute('aria-label', 'Band resistance for set ' + (i+1));
+    });
+    if(step._plan) step._plan.sets = rows.length;
+    step._setsVals.forEach(function(el){
+      el.textContent = el.classList.contains('sets-count') ? (rows.length + (rows.length === 1 ? ' set' : ' sets')) : String(rows.length);
+    });
+    step._minusBtns.forEach(function(b){ b.disabled = rows.length <= 1; });
+    step._plusBtns.forEach(function(b){ b.disabled = rows.length >= 8; });
+  }
+    function recalcTotalSets(){
+    totalSets = 0;
+    steps.forEach(function(s){ totalSets += s.querySelectorAll('.set-row').length; });
+    var ms = document.getElementById('metaSets');
+    if(ms) ms.textContent = '4 blocks · 10 exercises · ' + totalSets + ' sets';
+  }
+  function addSet(step){
+    var wrap = step.querySelector('.sets-wrap');
+    var rows = wrap.querySelectorAll('.set-row');
+    if(rows.length >= 8) return;
+    var seed;
+    if(rows.length){
+      var last = rows[rows.length-1];
+      seed = {
+        reps: last.querySelector('.reps-input').value,
+        weight: last._weight, band: last._band,
+        weightTouched: last._weightTouched, bandTouched: last._bandTouched
+      };
+    } else {
+      seed = { reps: parseInt(step.getAttribute('data-reps'),10) || 0, weight: step._plan ? step._plan.weight : '', band: step._plan ? step._plan.band : 'Medium' };
+    }
+    wrap.appendChild(makeSetRow(step, seed));
+    renumberSets(step); recalcTotalSets(); updateProgress();
+  }
+    function removeSet(step){
+    var wrap = step.querySelector('.sets-wrap');
+    var rows = Array.prototype.slice.call(wrap.querySelectorAll('.set-row'));
+    if(rows.length <= 1) return;
+    var victim = rows[rows.length-1];
+    for(var i = rows.length-1; i >= 0; i--){ if(!rows[i].classList.contains('set-done')){ victim = rows[i]; break; } }
+    wrap.removeChild(victim);
+    renumberSets(step); recalcTotalSets(); updateProgress();
+  }
+  function makeStepperBtn(step, cls, txt, label, fn){
+    var b = document.createElement('button');
+    b.type = 'button'; b.className = cls; b.textContent = txt; b.setAttribute('aria-label', label);
+    b.addEventListener('click', function(){ fn(step); });
+    return b;
+  }
+
+  /* ---------- Build per-exercise trackers ---------- */
+  steps.forEach(function(step){
+    step._toggleUis = []; step._planUis = []; step._setsVals = []; step._minusBtns = []; step._plusBtns = [];
+    var nSets = parseInt(step.getAttribute('data-sets'),10) || 4;
+    var target = parseInt(step.getAttribute('data-reps'),10) || 0;
+    step._plan = { sets: nSets, mode: 'weight', band: 'Medium', weight: '' };
+    step._mode = step._plan.mode;
+    var tracker = step.querySelector('.tracker');
+    var wLabel = step.getAttribute('data-weight-label');
+    if(wLabel){
+      var erow = document.createElement('div'); erow.className = 'equip-row';
+      var tg = buildExerciseToggle(step); step._toggleUis.push(tg); erow.appendChild(tg);
+      tracker.appendChild(erow);
+    }
+    var sideNote = step.getAttribute('data-side-note');
+    if(sideNote){
+      var sn = document.createElement('p'); sn.className = 'side-note'; sn.textContent = sideNote;
+      tracker.appendChild(sn);
+    }
+    var setsWrap = document.createElement('div'); setsWrap.className = 'sets-wrap';
+    tracker.appendChild(setsWrap);
+    for(var i = 0; i < nSets; i++) setsWrap.appendChild(makeSetRow(step, { reps: target, weight: step._plan.weight, band: step._plan.band }));
+    var exName = step.querySelector('h3').textContent;
+    var sc = document.createElement('div'); sc.className = 'set-controls';
+    var minus = makeStepperBtn(step, 'tbtn', '− Set', 'Remove a set from ' + exName, removeSet);
+    var count = document.createElement('span'); count.className = 'sets-count';
+    var plus = makeStepperBtn(step, 'tbtn', '+ Set', 'Add a set to ' + exName, addSet);
+    sc.appendChild(minus); sc.appendChild(count); sc.appendChild(plus);
+    tracker.appendChild(sc);
+    step._setsVals.push(count); step._minusBtns.push(minus); step._plusBtns.push(plus);
+    refreshExerciseMode(step); renumberSets(step);
+  });
+    /* ---------- Build "Plan your workout" list — starting values only ---------- */
+  var planList = document.getElementById('planList');
+  steps.forEach(function(step, idx){
+    var exName = step.querySelector('h3').textContent;
+    var row = document.createElement('div'); row.className = 'plan-row';
+    var info = document.createElement('div'); info.className = 'plan-info';
+    var num = document.createElement('span'); num.className = 'plan-num'; num.textContent = idx + 1;
+    var txt = document.createElement('div');
+    var nm = document.createElement('div'); nm.className = 'plan-name'; nm.textContent = exName;
+    var sub = document.createElement('div'); sub.className = 'plan-sub'; sub.textContent = step.querySelector('.reps').textContent;
+    txt.appendChild(nm); txt.appendChild(sub);
+    info.appendChild(num); info.appendChild(txt);
+    row.appendChild(info);
+    var setsCtl = document.createElement('div'); setsCtl.className = 'plan-sets';
+    var setsLab = document.createElement('span'); setsLab.className = 'plan-label'; setsLab.textContent = 'Starting sets';
+    var minus = makeStepperBtn(step, 'stepper-btn', '−', 'Remove a starting set from ' + exName, removeSet);
+    var val = document.createElement('span'); val.className = 'plan-sets-val';
+    var plus = makeStepperBtn(step, 'stepper-btn', '+', 'Add a starting set to ' + exName, addSet);
+    var word = document.createElement('span'); word.className = 'plan-sets-word'; word.textContent = 'sets';
+    setsCtl.appendChild(setsLab); setsCtl.appendChild(minus); setsCtl.appendChild(val); setsCtl.appendChild(plus); setsCtl.appendChild(word);
+    row.appendChild(setsCtl);
+    step._setsVals.push(val); step._minusBtns.push(minus); step._plusBtns.push(plus);
+    var equipCell = document.createElement('div'); equipCell.className = 'plan-equip';
+    if(step.getAttribute('data-weight-label')){
+      var eq2 = buildPlanEquip(step); step._planUis.push(eq2); equipCell.appendChild(eq2);
+    } else {
+      var bw = document.createElement('span'); bw.className = 'plan-bw'; bw.textContent = 'Bodyweight';
+      equipCell.appendChild(bw);
+    }
+    row.appendChild(equipCell);
+    planList.appendChild(row);
+    refreshPlan(step); renumberSets(step);
+  });
+  recalcTotalSets();
+
+    /* ---------- Progress + completion ---------- */
+  function stepStats(step){
+    var rows = step.querySelectorAll('.set-row');
+    var done = 0, reps = 0, sets = [];
+    rows.forEach(function(r, i){
+      if(r.classList.contains('set-done')){
+        done++;
+        var v = parseInt(r.querySelector('.reps-input').value,10);
+        var rv = isNaN(v) ? 0 : v;
+        reps += rv;
+        sets.push({ n: i+1, reps: rv, weight: r._weight || '', band: r._band || 'Medium', mode: r._doneMode || step._mode });
+      }
+    });
+    return { done: done, total: rows.length, reps: reps, sets: sets };
+  }
+    function updateProgress(){
+    var doneSets = 0, allDone = true;
+    steps.forEach(function(step){
+      var st = stepStats(step);
+      doneSets += st.done;
+      step.querySelector('.ex-progress').textContent = st.done + '/' + st.total + ' sets';
+      var complete = st.done === st.total;
+      step.classList.toggle('done', complete);
+      if(!complete) allDone = false;
+    });
+    bar.style.width = (totalSets ? doneSets/totalSets*100 : 0) + '%';
+    text.textContent = doneSets + ' of ' + totalSets + ' sets done' + (allDone ? ' — workout complete! 🎉' : '');
+    var pp = document.getElementById('pillProgress'); if(pp) pp.textContent = doneSets + '/' + totalSets;
+    if(allDone && doneSets > 0 && !clockFinished){
+      finishWorkoutClock();
+    }
+    if((allDone && doneSets > 0) || workoutEnded){
+      buildSummary();
+      summaryPanel.classList.add('show');
+    } else {
+      summaryPanel.classList.remove('show');
+      if(clockFinished && !workoutEnded){
+        clockFinished = false; clockAccum = finishElapsed;
+        if(workoutState === 'finished'){ workoutState = 'paused'; syncWorkoutUI(); }
+        renderClock();
+      }
+    }
+    return allDone;
+  }
+  function buildSummary(){
+    summaryTime.textContent = fmtDur(clockFinished ? finishElapsed : clockElapsedMs());
+    summaryBody.innerHTML = '';
+    var totSets = 0, totReps = 0, allComplete = true;
+    steps.forEach(function(step){
+      var st = stepStats(step);
+      totSets += st.done; totReps += st.reps;
+      if(st.done !== st.total) allComplete = false;
+      var weighted = !!step.getAttribute('data-weight-label');
+      var detail = '—';
+      if(st.sets.length){
+        detail = st.sets.map(function(s){
+          var t = 'Set ' + s.n + ': ' + s.reps + ' reps';
+          if(weighted){
+            if(s.mode === 'band') t += ' @ ' + s.band + ' band';
+            else if(s.weight !== '' && !isNaN(parseFloat(s.weight))) t += ' @ ' + s.weight + ' lb';
+            else t += ' @ no weight logged';
+          }
+          return t;
+        }).join(' · ');
+      }
+      var tr = document.createElement('tr');
+      tr.innerHTML = '<td></td><td class="n"></td><td class="n"></td><td class="detail"></td>';
+      tr.children[0].textContent = step.querySelector('h3').textContent;
+      tr.children[1].textContent = st.done + '/' + st.total;
+      tr.children[2].textContent = st.reps;
+      tr.children[3].textContent = detail;
+      summaryBody.appendChild(tr);
+    });
+    if(summaryBadge) summaryBadge.textContent = allComplete ? '🎉 Workout complete' : '⏹ Workout ended — partial results';
+    document.getElementById('summarySetsTotal').textContent = totSets;
+    document.getElementById('summaryRepsTotal').textContent = totReps;
+  }
+    /* ---------- Reset ---------- */
+  function resetAll(){
+    workoutEnded = false;
+    steps.forEach(function(step){
+      var target = parseInt(step.getAttribute('data-reps'),10) || 0;
+      var p = step._plan;
+      var want = p ? p.sets : (parseInt(step.getAttribute('data-sets'),10) || 4);
+      step._mode = p ? p.mode : 'weight';
+      var wrap = step.querySelector('.sets-wrap');
+      while(wrap.firstChild) wrap.removeChild(wrap.firstChild);
+      for(var i = 0; i < want; i++){
+        wrap.appendChild(makeSetRow(step, { reps: target, weight: p ? p.weight : '', band: p ? p.band : 'Medium' }));
+      }
+      step.classList.remove('done');
+      refreshExerciseMode(step);
+      renumberSets(step);
+    });
+    recalcTotalSets();
+    if(clockTimer){ clearInterval(clockTimer); clockTimer = null; }
+    clockAccum = 0; clockFinished = false; finishElapsed = 0; workoutState = 'idle';
+    syncWorkoutUI();
+    renderClock();
+    stopRest();
+    left = total; clearAlert(); renderRest();
+    updateProgress();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+    document.getElementById('workoutReset').addEventListener('click', resetAll);
+  document.getElementById('summaryReset').addEventListener('click', resetAll);
+
+  /* ---------- Rest timer — with sound + vibration + visual alert on expiry ---------- */
+  var display = document.getElementById('timerDisplay');
+  var toggle = document.getElementById('timerToggle');
+  var restOverMsg = document.getElementById('restOverMsg');
+  var total = 45, left = 45, timer = null;
+  var audioCtx = null;
+  function ensureAudio(){
+    try{
+      if(!audioCtx){
+        var AC = window.AudioContext || window.webkitAudioContext;
+        if(!AC) return null;
+        audioCtx = new AC();
+      }
+      if(audioCtx.state === 'suspended') audioCtx.resume();
+      return audioCtx;
+    }catch(e){ return null; }
+  }
+  function playBeeps(){
+    var ctx = ensureAudio();
+    if(!ctx) return;
+    try{
+      var beeps = [
+        { offset: 0,    dur: 0.18, freq: 880 },
+        { offset: 0.30, dur: 0.18, freq: 880 },
+        { offset: 0.60, dur: 0.18, freq: 880 },
+        { offset: 0.95, dur: 0.38, freq: 1174 }
+      ];
+      var t0 = ctx.currentTime + 0.02;
+      beeps.forEach(function(b){
+        var osc = ctx.createOscillator();
+        var gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.value = b.freq;
+        gain.gain.setValueAtTime(0.0001, t0 + b.offset);
+        gain.gain.exponentialRampToValueAtTime(0.85, t0 + b.offset + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.0001, t0 + b.offset + b.dur);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(t0 + b.offset);
+        osc.stop(t0 + b.offset + b.dur + 0.05);
+      });
+    }catch(e){}
+  }
+  function clearAlert(){
+    display.classList.remove('expired');
+    if(restOverMsg) restOverMsg.classList.remove('show');
+  }
+  function triggerExpiryAlert(){
+    playBeeps();
+    try{ if(navigator.vibrate) navigator.vibrate([300,100,300,100,300]); }catch(e){}
+    display.textContent = '00:00';
+    display.classList.remove('expired');
+    void display.offsetWidth;
+    display.classList.add('expired');
+    if(restOverMsg) restOverMsg.classList.add('show');
+  }
+  function fmt(s){ var m = Math.floor(s/60), r = s%60; return (m<10?'0':'')+m+':'+(r<10?'0':'')+r; }
+  function renderRest(){ display.textContent = fmt(left); }
+  function stopRest(){ if(timer){ clearInterval(timer); timer=null; } toggle.textContent='Start rest'; }
+  function runRest(){
+    toggle.textContent = 'Pause';
+    timer = setInterval(function(){
+      left--;
+      if(left<=0){
+        left = 0;
+        stopRest();
+        triggerExpiryAlert();
+      } else {
+        renderRest();
+      }
+    },1000);
+  }
+  function startRestTimer(){
+    ensureAudio();
+    stopRest();
+    clearAlert();
+    left = total;
+    renderRest();
+    runRest();
+  }
+  document.querySelectorAll('[data-secs]').forEach(function(b){
+    b.addEventListener('click', function(){ total = left = parseInt(b.getAttribute('data-secs'),10); stopRest(); clearAlert(); renderRest(); });
+  });
+  toggle.addEventListener('click', function(){
+    ensureAudio();
+    if(timer){ stopRest(); return; }
+    clearAlert();
+    if(left<=0) left = total;
+    runRest();
+  });
+  document.getElementById('timerReset').addEventListener('click', function(){ stopRest(); clearAlert(); left = total; renderRest(); });
+
+  /* ---------- Rest dial on the pill (− / + , 10–120s in 5s steps) ---------- */
+  function nudgeRest(delta){
+    ensureAudio();
+    total = Math.min(120, Math.max(10, total + delta));
+    if(!timer){ left = total; clearAlert(); renderRest(); }
+  }
+  document.getElementById('dialMinus').addEventListener('click', function(){ nudgeRest(-5); });
+  document.getElementById('dialPlus').addEventListener('click', function(){ nudgeRest(5); });
+
+  /* ---------- Done (from paused selection) → end workout → summary ---------- */
+  function endWorkout(){
+    ensureAudio();
+    workoutEnded = true;
+    if(!clockFinished){ finishWorkoutClock(); }
+    else { workoutState = 'finished'; syncWorkoutUI(); renderClock(); }
+    stopRest();
+    buildSummary();
+    summaryPanel.classList.add('show');
+    summaryPanel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+  var pillDoneBtn = document.getElementById('pillDone');
+  if(pillDoneBtn) pillDoneBtn.addEventListener('click', endWorkout);
+  if(workoutDoneBtn) workoutDoneBtn.addEventListener('click', endWorkout);
+  /* ---------- Saved workout: kept in this browser only, restored on reopen ---------- */
+  var SAVE_KEY = 'workout:tennis-fullbody:v1';
+  var STALE_MS = 6 * 60 * 60 * 1000; /* a clock left running longer than this comes back paused */
+  function snapshot(){
+    return {
+      savedAt: Date.now(),
+      clock: { state: workoutState, elapsed: clockElapsedMs(), ended: workoutEnded },
+      rest: total,
+      steps: steps.map(function(step){
+        return {
+          mode: step._mode,
+          plan: { mode: step._plan.mode, band: step._plan.band, weight: step._plan.weight },
+          rows: Array.prototype.map.call(step.querySelectorAll('.set-row'), function(r){
+            return { reps: r.querySelector('.reps-input').value, weight: r._weight, band: r._band,
+              weightTouched: r._weightTouched, bandTouched: r._bandTouched,
+              done: r.classList.contains('set-done'), doneMode: r._doneMode };
+          })
+        };
+      })
+    };
+  }
+  function saveWorkout(){
+    try{ localStorage.setItem(SAVE_KEY, JSON.stringify(snapshot())); }catch(e){}
+  }
+  function restoreWorkout(){
+    var data = null;
+    try{ data = JSON.parse(localStorage.getItem(SAVE_KEY)); }catch(e){}
+    if(!data || !data.clock || !Array.isArray(data.steps) || data.steps.length !== steps.length) return;
+    var valid = data.steps.every(function(d){ return d && d.plan && Array.isArray(d.rows) && d.rows.length >= 1 && d.rows.length <= 8 && d.rows.every(Boolean); });
+    if(!valid) return;
+    steps.forEach(function(step, i){
+      var d = data.steps[i];
+      step._mode = d.mode;
+      step._plan.mode = d.plan.mode; step._plan.band = d.plan.band; step._plan.weight = d.plan.weight;
+      var wrap = step.querySelector('.sets-wrap');
+      while(wrap.firstChild) wrap.removeChild(wrap.firstChild);
+      d.rows.forEach(function(saved){
+        var row = makeSetRow(step, saved);
+        if(saved.done){
+          row.classList.add('set-done');
+          row.querySelector('.set-done-btn').textContent = 'Done ✓';
+          row._doneMode = saved.doneMode;
+        }
+        wrap.appendChild(row);
+      });
+      renumberSets(step); refreshPlan(step); refreshExerciseMode(step);
+    });
+    recalcTotalSets();
+    if(data.rest >= 10 && data.rest <= 120){ total = left = data.rest; }
+    var elapsed = Math.max(0, Number(data.clock.elapsed) || 0);
+    var away = Math.max(0, Date.now() - data.savedAt);
+    workoutEnded = !!data.clock.ended;
+    workoutState = data.clock.state;
+    clockAccum = elapsed;
+    if(workoutState === 'finished'){ clockFinished = true; finishElapsed = elapsed; }
+    else if(workoutState === 'running'){
+      if(away < STALE_MS){ clockAccum = elapsed + away; clockStartStamp = Date.now(); clockTimer = setInterval(renderClock, 500); }
+      else workoutState = 'paused';
+    }
+    else if(workoutState !== 'paused') workoutState = 'idle';
+  }
+  restoreWorkout();
+  /* Save after each tap or edit (the app's own handlers run first), and when leaving the page */
+  document.addEventListener('click', saveWorkout);
+  document.addEventListener('input', saveWorkout);
+  window.addEventListener('pagehide', saveWorkout);
+  document.addEventListener('visibilitychange', function(){ if(document.visibilityState === 'hidden') saveWorkout(); });
+
+  syncWorkoutUI();
+  renderRest(); renderClock(); updateProgress();
+})();
+</script>
+<script>
+/* Click-to-play: nothing loads until asked; only one clip plays at a time */
+(function(){
+  var videos = Array.prototype.slice.call(document.querySelectorAll('.video video'));
+  videos.forEach(function(v){
+    var name = (v.getAttribute('aria-label') || 'exercise video').split(' — ')[0];
+    var btn = document.createElement('button');
+    var label = document.createElement('span');
+    var wanted = false;
+    btn.type = 'button';
+    btn.className = 'vtoggle';
+    btn.appendChild(label);
+    function show(text, action){
+      label.textContent = text;
+      btn.setAttribute('aria-label', action + ': ' + name);
+      btn.classList.toggle('playing', wanted);
+    }
+    function stop(){ wanted = false; v.pause(); show('▶ Play', 'Play video'); }
+    function fail(){ wanted = false; show('Video unavailable — tap to retry', 'Retry video'); }
+    btn.addEventListener('click', function(){
+      if(wanted){ stop(); return; }
+      videos.forEach(function(o){ if(o !== v) o.dispatchEvent(new Event('stoprequest')); });
+      if(v.error) v.load();
+      wanted = true;
+      show('■ Stop', 'Stop video');
+      var p = v.play();
+      if(p) p.catch(function(e){ if(e.name !== 'AbortError') fail(); });
+    });
+    v.addEventListener('stoprequest', function(){ if(wanted) stop(); });
+    v.addEventListener('pause', function(){ if(wanted && v.paused) stop(); });
+    v.addEventListener('error', fail);
+    v.parentNode.appendChild(btn);
+    show('▶ Play', 'Play video');
+  });
+})();
+</script>
+</body>
+</html>

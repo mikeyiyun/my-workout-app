@@ -1,0 +1,7 @@
+# Only the files listed below are published; everything else stays on this Mac.
+/*
+!/.gitignore
+!/.github/
+!/plans/
+!/scripts/
+.DS_Store
