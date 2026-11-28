@@ -38,27 +38,43 @@
   .meta{display:flex;flex-wrap:wrap;gap:8px;margin:18px 0 0}
   .meta span{background:var(--chip);border:1px solid var(--line);padding:8px 12px;border-radius:999px;font-weight:600;font-size:.9rem}
   .source{margin-top:14px;font-size:.92rem;color:var(--muted)}
-  /* Progress + timer bar */
-  .tools{position:sticky;top:8px;z-index:20;background:var(--surface);border:1px solid var(--line);border-radius:999px;box-shadow:var(--shadow);padding:6px 8px;margin:18px auto 0;width:max-content;max-width:100%;display:flex;align-items:center;gap:10px;flex-wrap:nowrap}
-  .tools .tbtn{padding:6px 16px;min-height:40px}
-  .pill-stat{display:flex;align-items:center;gap:4px;font-variant-numeric:tabular-nums;font-weight:700;font-size:.92rem;color:var(--muted);white-space:nowrap}
-  .pill-stat .pill-label{font-size:.68rem;font-weight:800;text-transform:uppercase;letter-spacing:.06em}
-  .pill-sep{width:1px;height:22px;background:var(--line);flex:0 0 auto}
-  .controls{background:var(--surface);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow);padding:14px;margin:14px 0 22px}
-  .tools-top{display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap}
-  .controls strong{font-family:"Barlow Condensed",sans-serif;font-size:1.25rem;letter-spacing:.02em;text-transform:uppercase}
-  .bar{height:10px;background:var(--surface2);border-radius:999px;overflow:hidden;margin-top:10px}
+  /* Floating timer: one row. Left = whole workout, right = whichever timer is current.
+     The thin line along the bottom is set progress. */
+  .dock{position:sticky;top:8px;z-index:20;display:flex;align-items:center;gap:6px;height:54px;background:var(--surface);border:1px solid var(--line);border-radius:999px;box-shadow:var(--shadow);padding:0 7px;margin:12px -8px 0;overflow:hidden}
+  .dock-total{display:flex;align-items:center;gap:6px}
+  .dock-stack{display:flex;flex-direction:column;justify-content:center;line-height:1.1;min-width:50px;white-space:nowrap}
+  .dock-total .dock-stack{padding-left:7px}
+  .dock-label{font-size:.58rem;font-weight:800;text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}
+  .dock-time{font-variant-numeric:tabular-nums;font-weight:800;font-size:1.15rem}
+  .dock-current{margin-left:auto;display:flex;align-items:center;gap:4px;height:42px;background:var(--surface2);border-radius:999px;padding:0 2px 0 11px}
+  .dock-current.timing{background:var(--lime);color:var(--lime-ink)}
+  .dock-current.timing .dock-label{color:var(--lime-ink)}
+  .dock-current.timing .end-btn{background:#fff;color:#171a15}
+  .dock button{height:38px;min-height:38px;flex:0 0 auto;font-family:inherit}
+  .dock .ico{width:38px;padding:0;border-radius:50%;display:grid;place-items:center}
+  .dock .ico svg{width:16px;height:16px;fill:currentColor}
+  .dock .tbtn:not(.ico){padding:0 14px;white-space:nowrap}
+  .dock .dial-btn{width:30px;height:30px;min-height:30px;background:var(--surface)}
+  #dockRest{padding-left:9px}
+  #dockRest .dock-stack{min-width:42px}
+  .dock .timer-display{min-width:0;padding:0;font-size:1.15rem;text-align:left}
+  .rest-over{display:none}
+  .rest-over.show{display:block;color:var(--accent)}
+  .rest-over.show + .dock-label{display:none}
+  #dockFinish{background:transparent;padding:0}
+  .dock.is-paused .dock-total{flex:1}
+  .dock.is-paused .dock-total .tbtn:first-of-type{margin-left:auto}
+  .dock .bar{position:absolute;left:0;right:0;bottom:0;height:3px;margin:0;border-radius:0}
+  .controls{background:var(--surface);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow);padding:2px 14px 14px;margin:14px 0 22px}
+  .bar{background:var(--surface2);overflow:hidden}
   .bar i{display:block;height:100%;width:0%;background:var(--accent);transition:width .35s ease}
-  .workout-clock{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:12px;border-top:1px dashed var(--line);padding-top:12px}
   .clock-label{font-weight:800;text-transform:uppercase;letter-spacing:.06em;font-size:.78rem;color:var(--muted)}
   .clock-display{font-variant-numeric:tabular-nums;font-weight:800;font-size:1.5rem;min-width:104px;padding:2px 10px;border-radius:999px;background:var(--surface2);text-align:center}
-  .timer{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:12px;border-top:1px dashed var(--line);padding-top:12px}
+  .timer{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding-top:12px}
   .timer-display{font-variant-numeric:tabular-nums;font-weight:800;font-size:1.25rem;min-width:64px;padding:2px 8px;border-radius:999px;text-align:center}
   .timer-display.expired{background:var(--lime);color:var(--lime-ink);animation:timerFlash .55s ease-in-out 6 alternate}
   @keyframes timerFlash{from{transform:scale(1);background:var(--lime);color:var(--lime-ink)}to{transform:scale(1.1);background:var(--accent);color:var(--accent-ink)}}
   @media (prefers-reduced-motion: reduce){.timer-display.expired{animation:none}}
-  .rest-over{display:none;align-items:center;gap:6px;background:var(--lime);color:var(--lime-ink);font-weight:800;font-size:.95rem;padding:8px 12px;border-radius:999px}
-  .rest-over.show{display:inline-flex}
   .tbtn{border:1px solid var(--line);background:var(--surface2);color:var(--ink);border-radius:999px;padding:8px 14px;font-weight:700;cursor:pointer;font-family:inherit}
   .tbtn.primary{background:var(--ink);color:var(--bg);border-color:var(--ink)}
   /* Sections */
@@ -105,11 +121,29 @@
   .summary{background:var(--surface);border:2px solid var(--accent);border-radius:18px;padding:20px;margin:18px 0;box-shadow:var(--shadow)}
   .summary-time{font-family:"Barlow Condensed",sans-serif;font-size:2.6rem;line-height:1;font-weight:700}
   .summary-time small{display:block;font-family:"Barlow",sans-serif;font-size:.85rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-bottom:4px}
-  .summary table{width:100%;border-collapse:collapse;margin-top:16px;font-size:.95rem}
-  .summary th{text-align:left;font-size:.75rem;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);padding:8px 8px;border-bottom:2px solid var(--line)}
-  .summary td{padding:9px 8px;border-bottom:1px solid var(--line);font-weight:600;vertical-align:top}
-  .summary td.n,.summary th.n{text-align:right;font-variant-numeric:tabular-nums}
-  .summary tfoot td{font-weight:800;border-bottom:0;border-top:2px solid var(--line)}
+  .summary-totals{margin:18px 0 0;font-weight:800;border-bottom:2px solid var(--line);padding-bottom:8px}
+  .ex-item{border-bottom:1px solid var(--line)}
+  .ex-item summary{display:flex;align-items:center;gap:10px;min-height:56px;padding:8px 0;cursor:pointer;list-style:none}
+  .ex-item summary::-webkit-details-marker{display:none}
+  .ex-item summary::before{content:"";flex:0 0 auto;width:7px;height:7px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(-45deg);margin:0 3px;transition:transform .15s ease}
+  .ex-item[open] summary::before{transform:rotate(45deg)}
+  .ex-name{flex:1;min-width:0;font-weight:700;line-height:1.25}
+  .ex-name small{display:block;color:var(--muted);font-weight:600;font-size:.85rem}
+  .ex-time,.set-time{flex:0 0 auto;font-variant-numeric:tabular-nums;font-weight:800;text-align:right}
+  .set-list{list-style:none;margin:0 0 10px;padding:0 0 0 23px}
+  .set-list li{display:flex;gap:10px;align-items:baseline;background:var(--surface2);border-radius:10px;padding:8px 10px;margin-top:6px;font-size:.92rem;font-weight:600}
+  .set-list li span:first-child{flex:0 0 42px;font-weight:800}
+  .set-list li span:nth-child(2){flex:1;min-width:0}
+  .set-list li.not-done{color:var(--muted)}
+  .time-note{margin:12px 0 0;color:var(--muted);font-size:.85rem}
+  .set-name{display:flex;flex-direction:column;line-height:1.15;min-width:38px}
+  .set-clock{font-variant-numeric:tabular-nums;font-weight:700;font-size:.78rem;color:var(--muted)}
+  .set-row.timing{border-color:var(--ink);background:var(--surface2)}
+  .set-row.timing .set-clock{color:var(--ink);background:var(--lime);border-radius:6px;padding:0 3px;text-align:center}
+  .set-row.timing .set-clock{color:#171a15}
+  .set-done-btn{min-width:68px}
+  .set-row.timing .set-done-btn{background:var(--lime);color:var(--lime-ink)}
+  .set-done-btn:disabled{opacity:.35;cursor:default}
   .summary-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
   .howto{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:18px 0 4px}
   @media(max-width:700px){.howto{grid-template-columns:1fr}}
@@ -118,15 +152,10 @@
   .howto p{margin:0;color:var(--muted);font-size:.95rem}
   .safety{border:1px solid var(--line);background:var(--surface2);border-radius:14px;padding:16px;margin-top:18px}
   .safety p{margin:6px 0 0;color:var(--muted)}
-  /* Dial + End in pill */
+  /* Rest dial + end button */
   .dial-btn{width:32px;height:32px;min-height:32px;border-radius:50%;border:1px solid var(--line);background:var(--surface2);color:var(--ink);font-size:1.15rem;font-weight:800;line-height:1;display:grid;place-items:center;cursor:pointer;padding:0;flex:0 0 auto;font-family:inherit}
   .dial-btn:active{background:var(--chip)}
   .end-btn{background:var(--lime);color:var(--lime-ink);border-color:transparent;font-weight:800}
-  .tools .end-btn{padding:6px 13px;min-height:36px}
-  .workout-main-btn{min-width:76px;font-weight:800}
-  .tools.is-paused{gap:8px;justify-content:center}
-  .tools .pill-choice{padding:6px 16px;min-height:40px;font-weight:800}
-  @media(max-width:540px){.pill-label{display:none}.tools{gap:5px;padding:5px 6px}.tools .tbtn{padding:6px 9px;min-width:0;white-space:nowrap;font-size:.8rem}.tools .dial-btn{width:28px}.tools{gap:3px}.timer-display{min-width:58px;padding:2px 0;font-size:1.1rem}.pill-stat{font-size:.82rem}}
   /* Equipment toggle (weight / band) */
   .equip-row{margin-bottom:12px}
   .equip{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
@@ -174,8 +203,6 @@
   .equip-hint{color:var(--muted);font-size:.86rem;font-weight:600}
   .plan-label{flex:0 0 100%;font-size:.7rem;font-weight:800;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
   .plan-sets{flex-wrap:wrap}
-  .summary td.detail{font-weight:500;font-size:.9rem;line-height:1.45}
-  @media(max-width:540px){.summary th,.summary td{padding:7px 5px;font-size:.86rem}}
   footer{color:var(--muted);font-size:.92rem;padding-top:10px}
   .video{position:relative}
   .vtoggle{position:absolute;inset:0;width:100%;border:0;margin:0;padding:12px;background:transparent;cursor:pointer;display:flex;align-items:center;justify-content:center}
@@ -229,7 +256,7 @@
 
   <div class="howto">
     <div><b>🎾 Pick your load</b><p>No weights were given in the reel. Choose a load where the last reps are hard but clean — set the default weight (or band) for each exercise below, then adjust it set by set as you train.</p></div>
-    <div><b>🔁 Log set by set</b><p>On the Workout page, every set has its own reps, total weight (or band) and Done button. Adjust any of them for that set only, then tap Done — your rest timer starts.</p></div>
+    <div><b>🔁 Log set by set</b><p>On the Workout page, tap Start to time a set, then Done when you finish — your rest timer starts. Each set keeps its own reps and total weight (or band).</p></div>
     <div><b>▶️ Watch first</b><p>Each step loops a 2-sec clip from the reel itself, showing the move exactly as he does it.</p></div>
   </div>
 
@@ -340,37 +367,54 @@
   <button class="back-link" type="button" id="backToPlan">← View plan</button>
   <h2 class="page-title" tabindex="-1">Workout</h2>
 
-  <div class="tools" id="pillBar" aria-label="Rest timer, workout time, progress and workout controls">
-    <button class="dial-btn pill-normal" id="dialMinus" type="button" aria-label="Rest time minus 5 seconds" title="Rest −5s">−</button>
-    <span class="timer-display pill-normal" id="timerDisplay">00:45</span>
-    <button class="dial-btn pill-normal" id="dialPlus" type="button" aria-label="Rest time plus 5 seconds" title="Rest +5s">+</button>
-    <button class="tbtn primary pill-normal" id="timerToggle">Start rest</button>
-    <span class="pill-sep pill-normal" aria-hidden="true"></span>
-    <span class="pill-stat pill-normal" title="Total workout time"><span class="pill-label">Time</span><span id="pillClock">00:00</span></span>
-    <span class="pill-stat pill-normal" title="Sets done"><span class="pill-label">Sets</span><span id="pillProgress">0/40</span></span>
-    <span class="pill-sep pill-normal" aria-hidden="true"></span>
-    <button class="tbtn primary workout-main-btn pill-normal" id="workoutMainBtn" type="button">Pause</button>
-    <button class="tbtn primary pill-choice" id="pillResume" type="button" style="display:none">Resume</button>
-    <button class="tbtn end-btn pill-choice" id="pillDone" type="button" style="display:none">Done</button>
+  <div class="dock" id="dock" aria-label="Workout timers">
+    <div class="dock-total">
+      <span class="dock-stack">
+        <span class="dock-label"><span id="progressText">0/40</span> sets</span>
+        <span class="dock-time" id="clockDisplay" title="Total workout time">00:00</span>
+      </span>
+      <button class="tbtn ico" id="workoutMainBtn" type="button">Pause</button>
+      <button class="tbtn end-btn" id="workoutEndBtn" type="button" hidden>Finish</button>
+    </div>
+    <div class="dock-current" id="dockPhase" hidden>
+      <span class="dock-stack">
+        <span class="dock-label" id="dockPhaseLabel">Warm-up</span>
+        <span class="dock-time" id="dockPhaseTime">0:00</span>
+      </span>
+      <button class="tbtn primary ico" id="dockPhaseToggle" type="button"></button>
+      <button class="tbtn end-btn ico" id="dockPhaseDone" type="button"></button>
+    </div>
+    <div class="dock-current timing" id="dockSet" hidden>
+      <span class="dock-stack">
+        <span class="dock-label" id="dockSetLabel">Set 1</span>
+        <span class="dock-time" id="dockSetTime">0:00</span>
+      </span>
+      <button class="tbtn end-btn ico" id="dockSetDone" type="button"></button>
+    </div>
+    <div class="dock-current" id="dockRest">
+      <span class="dock-stack">
+        <span class="dock-label rest-over" id="restOverMsg" role="alert" aria-live="assertive">Go!</span>
+        <span class="dock-label">Rest</span>
+        <span class="dock-time timer-display" id="timerDisplay">00:45</span>
+      </span>
+      <button class="dial-btn" id="dialMinus" type="button" aria-label="Rest time minus 5 seconds" title="Rest −5s">−</button>
+      <button class="dial-btn" id="dialPlus" type="button" aria-label="Rest time plus 5 seconds" title="Rest +5s">+</button>
+      <button class="tbtn primary ico" id="timerToggle" type="button"></button>
+    </div>
+    <div class="dock-current" id="dockFinish" hidden>
+      <button class="tbtn primary" id="dockFinishBtn" type="button">Finish Workout</button>
+    </div>
+    <div class="bar"><i id="progressBar"></i></div>
   </div>
 
-  <div class="controls" aria-label="Progress, workout clock and rest settings">
-    <div class="tools-top"><strong>Your progress</strong><span id="progressText">0 of 40 sets done</span></div>
-    <div class="bar"><i id="progressBar"></i></div>
-    <div class="workout-clock">
-      <span class="clock-label">Workout time</span>
-      <span class="clock-display" id="clockDisplay">00:00</span>
-      <button class="tbtn primary" id="workoutToggle">Pause</button>
-      <button class="tbtn end-btn" id="workoutDoneBtn" type="button" style="display:none">Done — end workout</button>
-      <button class="tbtn" id="workoutReset">Reset all</button>
-    </div>
+  <div class="controls" aria-label="Rest settings and reset">
     <div class="timer">
       <span class="clock-label">Rest length</span>
       <button class="tbtn" data-secs="30">30s</button>
       <button class="tbtn" data-secs="45">45s</button>
       <button class="tbtn" data-secs="60">60s</button>
       <button class="tbtn" id="timerReset">Reset timer</button>
-      <span class="rest-over" id="restOverMsg" role="alert" aria-live="assertive">🔔 Rest over — go!</span>
+      <button class="tbtn" id="workoutReset" type="button">Reset all</button>
     </div>
   </div>
 
@@ -431,11 +475,9 @@
       <div><dt>Warm-up</dt><dd id="summaryWarmup">Not timed</dd></div>
       <div><dt>Cool-down</dt><dd id="summaryCooldown">Not timed</dd></div>
     </dl>
-    <table>
-      <thead><tr><th>Exercise</th><th class="n">Sets</th><th class="n">Total reps</th><th>Set by set — reps @ total weight / band</th></tr></thead>
-      <tbody id="summaryBody"></tbody>
-      <tfoot><tr><td>Total</td><td class="n" id="summarySetsTotal">—</td><td class="n" id="summaryRepsTotal">—</td><td class="n">—</td></tr></tfoot>
-    </table>
+    <p class="summary-totals" id="summaryTotals"></p>
+    <div id="summaryList"></div>
+    <p class="time-note">Tap an exercise to see its sets. Times come from each set’s Start and Done taps, so rest and paused time are left out. “—” means the set has no time.</p>
     <div class="summary-actions">
       <button class="tbtn primary" id="summaryReset">Finish &amp; reset — start over</button>
     </div>
@@ -483,26 +525,37 @@
   var bar = document.getElementById('progressBar');
   var text = document.getElementById('progressText');
   var summaryPanel = document.getElementById('summaryPanel');
-  var summaryBody = document.getElementById('summaryBody');
+  var summaryList = document.getElementById('summaryList');
   var summaryTime = document.getElementById('summaryTime');
   var summaryBadge = document.getElementById('summaryBadge');
   var startWorkoutBtn = document.getElementById('startWorkoutBtn');
   var workoutEnded = false;
 
+  /* ---------- Icon buttons on the floating timer ---------- */
+  var ICONS = {
+    pause: '<path d="M6 5h4v14H6zM14 5h4v14h-4z"/>',
+    play: '<path d="M7 4.5v15l13-7.5z"/>',
+    check: '<path d="M9.3 18.2 3.6 12.5l2.3-2.3 3.4 3.4 8.8-8.8 2.3 2.3z"/>'
+  };
+  function setIcon(btn, icon, label){
+    if(btn.getAttribute('data-icon') !== icon){ /* only redraw on change, so a tap is never interrupted */
+      btn.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true">' + ICONS[icon] + '</svg>';
+      btn.setAttribute('data-icon', icon);
+    }
+    btn.setAttribute('aria-label', label); btn.title = label;
+  }
+
   /* ---------- Workout elapsed clock ---------- */
   var clockDisplay = document.getElementById('clockDisplay');
-  var workoutToggle = document.getElementById('workoutToggle');
   var workoutMainBtn = document.getElementById('workoutMainBtn');
-  var pillBar = document.getElementById('pillBar');
-  var pillResumeBtn = document.getElementById('pillResume');
-  var workoutDoneBtn = document.getElementById('workoutDoneBtn');
+  var workoutEndBtn = document.getElementById('workoutEndBtn');
   var clockTimer = null, clockStartStamp = 0, clockAccum = 0, clockFinished = false, finishElapsed = 0;
   var workoutState = 'idle'; /* idle | running | paused | finished */
   /* Warm-up and cool-down each have one count-up timer: Start, then Pause/Resume or Done.
      "on" means it is not paused; it only accumulates while the workout itself is running. */
   var phases = ['warmup','cooldown'].map(function(key){
     var box = document.querySelector('[data-phase="' + key + '"]');
-    return { key: key, on: false, done: false, accum: 0, since: 0, box: box,
+    return { key: key, on: false, done: false, shelved: false, accum: 0, since: 0, box: box,
       display: box.querySelector('.clock-display'),
       toggle: box.querySelector('[data-act="toggle"]'),
       finish: box.querySelector('[data-act="done"]'),
@@ -520,6 +573,69 @@
       ph.reset.hidden = !ph.done; /* lets an accidental Done be redone */
       ph.box.classList.toggle('timing', !!ph.since);
     });
+    renderDock();
+  }
+  var allSetsDone = false, progressReady = false;
+  /* ---------- Set timers: Start, then Done. Measured on the workout clock, so pauses are excluded ---------- */
+  function timingRow(){ return workoutList.querySelector('.set-row.timing'); }
+  function setMs(row){ return row._start != null ? Math.max(0, clockElapsedMs() - row._start) : row._dur; }
+  function paintSetRow(row){
+    var done = row.classList.contains('set-done'), timing = !done && row._start != null;
+    row.classList.toggle('timing', timing);
+    var btn = row.querySelector('.set-done-btn');
+    btn.textContent = done ? 'Done ✓' : (timing ? 'Done' : 'Start');
+    btn.disabled = !done && !timing && workoutState === 'paused';
+    row.querySelector('.set-clock').textContent = (timing || (done && row._dur != null)) ? fmtDur(setMs(row)) : (done ? '—' : '');
+  }
+  function paintSetRows(){ Array.prototype.forEach.call(workoutList.querySelectorAll('.set-row'), paintSetRow); }
+  function startSet(row){
+    if(workoutState !== 'running') return;
+    var other = timingRow();
+    if(other){ other._start = null; paintSetRow(other); } /* only one set at a time; the unfinished one is discarded */
+    if(isStarted(phases[0]) && !phases[0].done) completePhase(phases[0]); /* starting a set ends the warm-up */
+    if(phases[1].on){ phases[1].on = false; phases[1].shelved = true; syncPhases(); }
+    stopRest(); clearAlert();
+    row._start = clockElapsedMs();
+    paintSetRow(row); renderDock();
+  }
+  function isStarted(ph){ return ph.on || ph.accum > 0; }
+  /* The timer the dock shows: a running one, else a paused one still in play, else none (rest) */
+  function currentPhase(){
+    var warm = phases[0], cool = phases[1];
+    if(warm.on) return warm;
+    if(cool.on) return cool;
+    if(isStarted(cool) && !cool.done && !cool.shelved) return cool;
+    if(isStarted(warm) && !warm.done) return warm;
+    return null;
+  }
+  function renderDock(){
+    var cur = currentPhase(), cool = phases[1];
+    var finished = !cur && allSetsDone && cool.done;
+    var paused = workoutState === 'paused'; /* paused shows only total, Resume and Finish */
+    document.getElementById('dock').classList.toggle('is-paused', paused);
+    var active = timingRow(); /* a running set takes priority over every other timer */
+    document.getElementById('dockSet').hidden = paused || !active;
+    document.getElementById('dockPhase').hidden = paused || !!active || !cur;
+    document.getElementById('dockRest').hidden = paused || !!active || !!cur || finished;
+    document.getElementById('dockFinish').hidden = paused || !!active || !finished;
+    if(active){
+      var label = active.querySelector('.set-label').textContent;
+      var exercise = active.closest('.step').querySelector('h3').textContent;
+      document.getElementById('dockSetLabel').textContent = label;
+      document.getElementById('dockSetTime').textContent = fmtDur(setMs(active));
+      active.querySelector('.set-clock').textContent = fmtDur(setMs(active));
+      setIcon(document.getElementById('dockSetDone'), 'check', 'Done with ' + label + ', ' + exercise);
+    }
+    if(cur){
+      document.getElementById('dockPhaseLabel').textContent = cur.key === 'warmup' ? 'Warm-up' : 'Cool-down';
+      document.getElementById('dockPhaseTime').textContent = fmtDur(phaseMs(cur));
+      var name = cur.key === 'warmup' ? 'warm-up' : 'cool-down';
+      var t = document.getElementById('dockPhaseToggle'), d = document.getElementById('dockPhaseDone');
+      setIcon(t, cur.on ? 'pause' : 'play', (cur.on ? 'Pause ' : 'Resume ') + name + ' timer');
+      setIcon(d, 'check', 'Done with ' + name);
+      t.disabled = d.disabled = workoutState !== 'running';
+      document.getElementById('dockPhase').classList.toggle('timing', !!cur.since);
+    }
   }
   function syncPhases(){
     phases.forEach(function(ph){
@@ -530,19 +646,36 @@
     renderPhases();
   }
   function stopPhase(ph){ ph.on = false; syncPhases(); }
-  function clearPhase(ph){ ph.on = false; ph.done = false; ph.accum = 0; ph.since = 0; }
+  function clearPhase(ph){ ph.on = false; ph.done = false; ph.shelved = false; ph.accum = 0; ph.since = 0; }
   function clearPhases(){ phases.forEach(clearPhase); renderPhases(); }
+  function runPhase(ph){
+    phases.forEach(function(other){ if(other !== ph) stopPhase(other); });
+    if(ph.key === 'cooldown'){ stopRest(); clearAlert(); }
+    ph.on = true; ph.shelved = false; syncPhases();
+  }
+  function togglePhase(ph){
+    if(workoutState !== 'running' || ph.done) return;
+    if(ph.on) stopPhase(ph); else runPhase(ph);
+  }
+  function completePhase(ph){ ph.done = true; stopPhase(ph); }
+  document.getElementById('dockSetDone').addEventListener('click', function(){ var r = timingRow(); if(r) r.querySelector('.set-done-btn').click(); });
+  document.getElementById('dockPhaseToggle').addEventListener('click', function(){ var c = currentPhase(); if(c) togglePhase(c); });
+  document.getElementById('dockPhaseDone').addEventListener('click', function(){ var c = currentPhase(); if(c && workoutState === 'running') completePhase(c); });
+  /* Called when the "every set ticked" state changes during a workout */
+  function onSetsComplete(complete){
+    var warm = phases[0], cool = phases[1];
+    if(complete){
+      if(cool.done) return;
+      if(isStarted(warm)) warm.done = true;
+      runPhase(cool); /* if the workout is paused it starts counting on Resume */
+    } else if(cool.on){
+      cool.on = false; cool.shelved = true; syncPhases(); /* un-ticked a set: keep the time, show rest again */
+    }
+  }
   phases.forEach(function(ph){
-    ph.toggle.addEventListener('click', function(){
-      if(workoutState !== 'running' || ph.done) return;
-      if(ph.on){ stopPhase(ph); return; }
-      phases.forEach(function(other){ if(other !== ph) stopPhase(other); });
-      if(ph.key === 'cooldown'){ stopRest(); clearAlert(); }
-      ph.on = true; syncPhases();
-    });
+    ph.toggle.addEventListener('click', function(){ togglePhase(ph); });
     ph.finish.addEventListener('click', function(){
-      if(workoutState !== 'running') return;
-      ph.done = true; stopPhase(ph);
+      if(workoutState === 'running') completePhase(ph);
     });
     ph.reset.addEventListener('click', function(){
       if(!window.confirm('Reset this timer to zero?')) return;
@@ -559,33 +692,21 @@
     var mm = (h>0 && m<10 ? '0':'') + m, rr = (r<10?'0':'')+r;
     return h>0 ? h + ':' + mm + ':' + rr : mm + ':' + rr;
   }
-  function renderClock(){ var v = fmtDur(clockElapsedMs()); clockDisplay.textContent = v; var pc = document.getElementById('pillClock'); if(pc) pc.textContent = v; renderPhases(); }
+  function renderClock(){ var v = fmtDur(clockElapsedMs()); clockDisplay.textContent = v; renderPhases(); }
   function syncWorkoutUI(){
     syncPhases();
     var isPaused = workoutState === 'paused';
-    var isRunning = workoutState === 'running';
-    var isFinished = workoutState === 'finished';
     var isIdle = workoutState === 'idle';
-    if(pillBar){
-      pillBar.classList.toggle('is-paused', isPaused);
-      pillBar.querySelectorAll('.pill-normal').forEach(function(el){ el.style.display = isPaused ? 'none' : ''; });
-      pillBar.querySelectorAll('.pill-choice').forEach(function(el){ el.style.display = isPaused ? '' : 'none'; });
-    }
-    if(workoutMainBtn){
-      if(isIdle) workoutMainBtn.textContent = 'Start';
-      else if(isRunning) workoutMainBtn.textContent = 'Pause';
-      else if(isPaused) workoutMainBtn.textContent = 'Pause';
-      else if(isFinished) workoutMainBtn.textContent = 'Done';
-      workoutMainBtn.disabled = isFinished;
-      workoutMainBtn.style.opacity = isFinished ? '.55' : '';
-    }
-    if(workoutToggle){
-      if(isPaused) workoutToggle.textContent = 'Resume';
-      else if(isFinished) workoutToggle.textContent = 'View summary';
-      else workoutToggle.textContent = 'Pause';
-    }
+    if(isPaused){
+      workoutMainBtn.textContent = 'Resume'; workoutMainBtn.removeAttribute('data-icon');
+      workoutMainBtn.setAttribute('aria-label', 'Resume workout'); workoutMainBtn.title = 'Resume workout';
+    } else setIcon(workoutMainBtn, 'pause', 'Pause workout');
+    workoutMainBtn.classList.toggle('ico', !isPaused);
+    workoutMainBtn.classList.toggle('primary', isPaused);
+    workoutMainBtn.disabled = workoutState === 'finished';
+    workoutEndBtn.hidden = !isPaused;
+    paintSetRows();
     if(startWorkoutBtn) startWorkoutBtn.textContent = isIdle ? 'Start Workout →' : 'Return to workout →';
-    if(workoutDoneBtn) workoutDoneBtn.style.display = isPaused ? '' : 'none';
   }
   function startClock(){
     /* Only idle -> running. Paused resumes only via Resume; finished needs Reset. */
@@ -623,9 +744,7 @@
     syncWorkoutUI();
     renderClock();
   }
-  if(workoutMainBtn) workoutMainBtn.addEventListener('click', function(){ ensureAudio(); if(workoutState === 'idle') startClock(); else if(workoutState === 'running') pauseWorkoutClock(); });
-  if(pillResumeBtn) pillResumeBtn.addEventListener('click', function(){ ensureAudio(); resumeWorkoutClock(); });
-  workoutToggle.addEventListener('click', function(){ ensureAudio(); if(workoutState === 'running') pauseWorkoutClock(); else if(workoutState === 'paused') resumeWorkoutClock(); else if(workoutState === 'finished') go('summary'); });
+  workoutMainBtn.addEventListener('click', function(){ ensureAudio(); if(workoutState === 'running') pauseWorkoutClock(); else if(workoutState === 'paused') resumeWorkoutClock(); });
 
   /* ---------- Pages: which one may be shown depends on the workout state ---------- */
   var PAGES = ['plan','workout','summary'];
@@ -662,11 +781,17 @@
   }
   window.addEventListener('popstate', showPage);
   window.addEventListener('hashchange', showPage);
-  startWorkoutBtn.addEventListener('click', function(){ ensureAudio(); startClock(); go('workout'); });
-  document.getElementById('backToPlan').addEventListener('click', function(){ go('plan'); });
-  document.getElementById('finishWorkoutBtn').addEventListener('click', function(){
-    if(window.confirm('Finish the workout and see your summary?')) endWorkout();
+  startWorkoutBtn.addEventListener('click', function(){
+    ensureAudio();
+    if(workoutState === 'idle'){ startClock(); runPhase(phases[0]); } /* warm-up starts with the workout */
+    go('workout');
   });
+  document.getElementById('backToPlan').addEventListener('click', function(){ go('plan'); });
+  function confirmFinish(){
+    if(window.confirm('Finish the workout and see your summary?')) endWorkout();
+  }
+  document.getElementById('finishWorkoutBtn').addEventListener('click', confirmFinish);
+  document.getElementById('dockFinishBtn').addEventListener('click', confirmFinish);
 
   /* ---------- Planning state: starting values only ----------
      step._plan holds the STARTING sets / total weight / band from the
@@ -788,7 +913,10 @@
     row._bandTouched = !!seed.bandTouched;
     row._repsTouched = !!seed.repsTouched;
     row._doneMode = null;
+    row._start = null; /* workout time when the running set timer was started */
+    row._dur = null;   /* measured length of a completed set */
     var name = document.createElement('span'); name.className = 'set-name';
+    name.appendChild(el('span', 'set-label')); name.appendChild(el('span', 'set-clock'));
     var input = document.createElement('input');
     input.type = 'number'; input.min = '0'; input.step = '1'; input.inputMode = 'numeric';
     var target = (seed.reps != null ? seed.reps : step._plan.reps);
@@ -799,7 +927,7 @@
       var wWrap = document.createElement('div'); wWrap.className = 'set-load set-load-weight';
       var wInp = document.createElement('input');
       wInp.type = 'number'; wInp.min = '0'; wInp.step = 'any'; wInp.inputMode = 'decimal';
-      wInp.placeholder = 'total lb'; wInp.className = 'set-weight-input';
+      wInp.placeholder = 'lb'; wInp.className = 'set-weight-input';
       wInp.value = row._weight;
       wInp.setAttribute('aria-label', 'Total weight (lb) for this set');
       wInp.addEventListener('input', function(){
@@ -821,22 +949,24 @@
       row.appendChild(bWrap);
     }
     var btn = document.createElement('button');
-    btn.type = 'button'; btn.className = 'set-done-btn'; btn.textContent = 'Done';
+    btn.type = 'button'; btn.className = 'set-done-btn'; btn.textContent = 'Start';
     row.appendChild(btn);
     btn.addEventListener('click', function(){
-      var wasDone = row.classList.contains('set-done');
-      row.classList.toggle('set-done');
-      btn.textContent = row.classList.contains('set-done') ? 'Done ✓' : 'Done';
-      if(!wasDone){
-        row._doneMode = step._mode;
-        stopPhase(phases[0]); /* logging a set means the warm-up is over */
-        var nowComplete = updateProgress();
-        if(nowComplete){ stopRest(); clearAlert(); }
-        else if(!workoutEnded) startRestTimer();
-      } else {
-        row._doneMode = null;
+      if(row.classList.contains('set-done')){ /* undo: the set and its time are cleared */
+        row.classList.remove('set-done');
+        row._doneMode = null; row._start = null; row._dur = null;
+        paintSetRow(row);
         updateProgress();
+        return;
       }
+      if(row._start == null){ startSet(row); return; }
+      row._dur = setMs(row); row._start = null;
+      row.classList.add('set-done');
+      row._doneMode = step._mode;
+      paintSetRow(row);
+      var nowComplete = updateProgress();
+      if(nowComplete){ stopRest(); clearAlert(); }
+      else if(!workoutEnded) startRestTimer();
     });
     input.addEventListener('input', function(){ row._repsTouched = true; });
     syncRowLoad(step, row);
@@ -845,7 +975,7 @@
     function renumberSets(step){
     var rows = step.querySelectorAll('.set-row');
     rows.forEach(function(r, i){
-      r.querySelector('.set-name').textContent = 'Set ' + (i+1);
+      r.querySelector('.set-label').textContent = 'Set ' + (i+1);
       r.querySelector('.reps-input').setAttribute('aria-label', 'Reps for set ' + (i+1));
       var wi = r.querySelector('.set-weight-input');
       if(wi) wi.setAttribute('aria-label', 'Total weight (lb) for set ' + (i+1));
@@ -979,13 +1109,11 @@
     var rows = step.querySelectorAll('.set-row');
     var done = 0, reps = 0, sets = [];
     rows.forEach(function(r, i){
-      if(r.classList.contains('set-done')){
-        done++;
-        var v = parseInt(r.querySelector('.reps-input').value,10);
-        var rv = isNaN(v) ? 0 : v;
-        reps += rv;
-        sets.push({ n: i+1, reps: rv, weight: r._weight || '', band: r._band || 'Medium', mode: r._doneMode || step._mode });
-      }
+      var isDone = r.classList.contains('set-done');
+      var v = parseInt(r.querySelector('.reps-input').value,10);
+      var rv = isNaN(v) ? 0 : v;
+      if(isDone){ done++; reps += rv; }
+      sets.push({ n: i+1, row: r, done: isDone, reps: rv, weight: r._weight || '', band: r._band || 'Medium', mode: r._doneMode || step._mode });
     });
     return { done: done, total: rows.length, reps: reps, sets: sets };
   }
@@ -1000,8 +1128,11 @@
       if(!complete) allDone = false;
     });
     bar.style.width = (totalSets ? doneSets/totalSets*100 : 0) + '%';
-    text.textContent = doneSets + ' of ' + totalSets + ' sets done' + (allDone ? ' — all sets done! Cool down, then finish.' : '');
-    var pp = document.getElementById('pillProgress'); if(pp) pp.textContent = doneSets + '/' + totalSets;
+    text.textContent = doneSets + '/' + totalSets;
+    var wasAll = allSetsDone;
+    allSetsDone = allDone && doneSets > 0;
+    if(progressReady && allSetsDone !== wasAll && (workoutState === 'running' || workoutState === 'paused')) onSetsComplete(allSetsDone);
+    renderDock();
     return allDone;
   }
   function buildSummary(){
@@ -1010,36 +1141,46 @@
       document.getElementById(ph.key === 'warmup' ? 'summaryWarmup' : 'summaryCooldown').textContent = ms ? fmtDur(ms) : 'Not timed';
     });
     summaryTime.textContent = fmtDur(clockFinished ? finishElapsed : clockElapsedMs());
-    summaryBody.innerHTML = '';
-    var totSets = 0, totReps = 0, allComplete = true;
-    steps.forEach(function(step){
+    var open = Array.prototype.map.call(summaryList.children, function(d){ return d.open; });
+    summaryList.textContent = '';
+    var totSets = 0, allSets = 0, totReps = 0, totMs = 0;
+    steps.forEach(function(step, idx){
       var st = stepStats(step);
-      totSets += st.done; totReps += st.reps;
-      if(st.done !== st.total) allComplete = false;
+      totSets += st.done; allSets += st.total; totReps += st.reps;
       var weighted = !!step.getAttribute('data-weight-label');
-      var detail = '—';
-      if(st.sets.length){
-        detail = st.sets.map(function(s){
-          var t = 'Set ' + s.n + ': ' + s.reps + ' reps';
+      var exMs = 0, timed = false;
+      var list = el('ol', 'set-list');
+      st.sets.forEach(function(set){
+        var ms = set.done ? set.row._dur : null;
+        if(ms != null){ exMs += ms; totMs += ms; timed = true; }
+        var detail = 'Not done';
+        if(set.done){
+          detail = set.reps + ' reps';
           if(weighted){
-            if(s.mode === 'band') t += ' @ ' + s.band + ' band';
-            else if(s.weight !== '' && !isNaN(parseFloat(s.weight))) t += ' @ ' + s.weight + ' lb';
-            else t += ' @ no weight logged';
+            if(set.mode === 'band') detail += ' @ ' + set.band + ' band';
+            else if(set.weight !== '' && !isNaN(parseFloat(set.weight))) detail += ' @ ' + set.weight + ' lb';
+            else detail += ' @ no weight logged';
           }
-          return t;
-        }).join(' · ');
-      }
-      var tr = document.createElement('tr');
-      tr.innerHTML = '<td></td><td class="n"></td><td class="n"></td><td class="detail"></td>';
-      tr.children[0].textContent = step.querySelector('h3').textContent;
-      tr.children[1].textContent = st.done + '/' + st.total;
-      tr.children[2].textContent = st.reps;
-      tr.children[3].textContent = detail;
-      summaryBody.appendChild(tr);
+        }
+        var li = el('li', set.done ? '' : 'not-done');
+        li.appendChild(el('span', null, 'Set ' + set.n));
+        li.appendChild(el('span', null, detail));
+        li.appendChild(el('span', 'set-time', ms != null ? fmtDur(ms) : '—'));
+        list.appendChild(li);
+      });
+      var item = el('details', 'ex-item');
+      var head = el('summary');
+      var name = el('span', 'ex-name', step.querySelector('h3').textContent);
+      name.appendChild(el('small', null, st.done + '/' + st.total + ' sets · ' + st.reps + ' reps'));
+      head.appendChild(name);
+      head.appendChild(el('span', 'ex-time', timed ? fmtDur(exMs) : '—'));
+      item.appendChild(head);
+      item.appendChild(list);
+      item.open = !!open[idx];
+      summaryList.appendChild(item);
     });
-    if(summaryBadge) summaryBadge.textContent = allComplete ? '🎉 Workout complete' : '⏹ Workout ended — partial results';
-    document.getElementById('summarySetsTotal').textContent = totSets;
-    document.getElementById('summaryRepsTotal').textContent = totReps;
+    if(summaryBadge) summaryBadge.textContent = totSets === allSets ? '🎉 Workout complete' : '⏹ Workout ended — partial results';
+    document.getElementById('summaryTotals').textContent = totSets + '/' + allSets + ' sets · ' + totReps + ' reps · ' + fmtDur(totMs) + ' in sets';
   }
     /* ---------- Reset ---------- */
   function resetAll(){
@@ -1061,6 +1202,7 @@
     if(clockTimer){ clearInterval(clockTimer); clockTimer = null; }
     clockAccum = 0; clockFinished = false; finishElapsed = 0; workoutState = 'idle';
     clearPhases();
+    summaryList.textContent = '';
     syncWorkoutUI();
     renderClock();
     stopRest();
@@ -1131,9 +1273,9 @@
   }
   function fmt(s){ var m = Math.floor(s/60), r = s%60; return (m<10?'0':'')+m+':'+(r<10?'0':'')+r; }
   function renderRest(){ display.textContent = fmt(left); }
-  function stopRest(){ if(timer){ clearInterval(timer); timer=null; } toggle.textContent='Start rest'; }
+  function stopRest(){ if(timer){ clearInterval(timer); timer=null; } setIcon(toggle, 'play', 'Start rest'); }
   function runRest(){
-    toggle.textContent = 'Pause';
+    setIcon(toggle, 'pause', 'Pause rest');
     timer = setInterval(function(){
       left--;
       if(left<=0){
@@ -1165,7 +1307,7 @@
   });
   document.getElementById('timerReset').addEventListener('click', function(){ stopRest(); clearAlert(); left = total; renderRest(); });
 
-  /* ---------- Rest dial on the pill (− / + , 10–120s in 5s steps) ---------- */
+  /* ---------- Rest dial on the floating timer (− / + , 10–120s in 5s steps) ---------- */
   function nudgeRest(delta){
     ensureAudio();
     total = Math.min(120, Math.max(10, total + delta));
@@ -1183,9 +1325,7 @@
     stopRest(); clearAlert();
     go('summary');
   }
-  var pillDoneBtn = document.getElementById('pillDone');
-  if(pillDoneBtn) pillDoneBtn.addEventListener('click', endWorkout);
-  if(workoutDoneBtn) workoutDoneBtn.addEventListener('click', endWorkout);
+  workoutEndBtn.addEventListener('click', endWorkout);
   /* ---------- Saved workout: kept in this browser only, restored on reopen ---------- */
   var SAVE_KEY = 'workout:tennis-fullbody:v1';
   var STALE_MS = 6 * 60 * 60 * 1000; /* a clock left running longer than this comes back paused */
@@ -1194,7 +1334,7 @@
       savedAt: Date.now(),
       clock: { state: workoutState, elapsed: clockElapsedMs(), ended: workoutEnded },
       rest: total,
-      phases: phases.map(function(ph){ return { elapsed: phaseMs(ph), on: ph.on, done: ph.done }; }),
+      phases: phases.map(function(ph){ return { elapsed: phaseMs(ph), on: ph.on, done: ph.done, shelved: ph.shelved }; }),
       steps: steps.map(function(step){
         return {
           mode: step._mode,
@@ -1202,7 +1342,7 @@
           rows: Array.prototype.map.call(step.querySelectorAll('.set-row'), function(r){
             return { reps: r.querySelector('.reps-input').value, weight: r._weight, band: r._band,
               weightTouched: r._weightTouched, bandTouched: r._bandTouched, repsTouched: r._repsTouched,
-              done: r.classList.contains('set-done'), doneMode: r._doneMode };
+              done: r.classList.contains('set-done'), doneMode: r._doneMode, start: r._start, dur: r._dur };
           })
         };
       })
@@ -1230,9 +1370,10 @@
         if(saved.repsTouched == null) row._repsTouched = String(saved.reps) !== String(step._plan.reps);
         if(saved.done){
           row.classList.add('set-done');
-          row.querySelector('.set-done-btn').textContent = 'Done ✓';
           row._doneMode = saved.doneMode;
+          row._dur = typeof saved.dur === 'number' ? saved.dur : null;
         }
+        else if(typeof saved.start === 'number') row._start = saved.start;
         wrap.appendChild(row);
       });
       renumberSets(step); refreshPlan(step); refreshExerciseMode(step);
@@ -1256,6 +1397,7 @@
     phases.forEach(function(ph, i){
       var saved = (data.phases && data.phases[i]) || {};
       ph.done = !!saved.done;
+      ph.shelved = !!saved.shelved;
       ph.on = !!saved.on && !ph.done;
       ph.accum = Math.max(0, Number(saved.elapsed) || 0) + (ph.on ? timeAway : 0);
       ph.since = 0;
@@ -1269,7 +1411,10 @@
   document.addEventListener('visibilitychange', function(){ if(document.visibilityState === 'hidden') saveWorkout(); });
 
   syncWorkoutUI();
+  if(!timer) setIcon(toggle, 'play', 'Start rest');
   renderRest(); renderClock(); updateProgress();
+  paintSetRows(); renderDock();
+  progressReady = true; /* restoring a saved workout must not auto-start anything */
   showPage();
 })();
 </script>
