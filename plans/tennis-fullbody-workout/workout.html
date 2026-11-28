@@ -658,9 +658,16 @@
     if(ph.on) stopPhase(ph); else runPhase(ph);
   }
   function completePhase(ph){ ph.done = true; stopPhase(ph); }
+  /* The user tapped Done on a warm-up or cool-down. After the warm-up, rest starts like it does between sets
+     (not when another timer is still in play). */
+  function tapPhaseDone(ph){
+    if(workoutState !== 'running') return;
+    completePhase(ph);
+    if(ph.key === 'warmup' && !allSetsDone && !timingRow() && !currentPhase()) startRestTimer();
+  }
   document.getElementById('dockSetDone').addEventListener('click', function(){ var r = timingRow(); if(r) r.querySelector('.set-done-btn').click(); });
   document.getElementById('dockPhaseToggle').addEventListener('click', function(){ var c = currentPhase(); if(c) togglePhase(c); });
-  document.getElementById('dockPhaseDone').addEventListener('click', function(){ var c = currentPhase(); if(c && workoutState === 'running') completePhase(c); });
+  document.getElementById('dockPhaseDone').addEventListener('click', function(){ var c = currentPhase(); if(c) tapPhaseDone(c); });
   /* Called when the "every set ticked" state changes during a workout */
   function onSetsComplete(complete){
     var warm = phases[0], cool = phases[1];
@@ -674,9 +681,7 @@
   }
   phases.forEach(function(ph){
     ph.toggle.addEventListener('click', function(){ togglePhase(ph); });
-    ph.finish.addEventListener('click', function(){
-      if(workoutState === 'running') completePhase(ph);
-    });
+    ph.finish.addEventListener('click', function(){ tapPhaseDone(ph); });
     ph.reset.addEventListener('click', function(){
       if(!window.confirm('Reset this timer to zero?')) return;
       clearPhase(ph); renderPhases();
