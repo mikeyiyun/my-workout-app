@@ -199,6 +199,12 @@
   .big-btn{width:100%;max-width:420px;min-height:54px;font-size:1.15rem;font-weight:800}
   .big-btn.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
   .back-link{border:0;background:transparent;color:var(--accent);font:inherit;font-weight:700;cursor:pointer;padding:0;margin-top:14px}
+  .phase-timer{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:14px;border-top:1px dashed var(--line);padding-top:12px}
+  .phase-timer.timing .clock-display{background:var(--lime);color:var(--lime-ink)}
+  .finish-bar{text-align:center;margin:22px 0}
+  .phase-times{display:flex;gap:10px 28px;flex-wrap:wrap;margin:14px 0 0}
+  .phase-times dt{font-size:.75rem;font-weight:800;text-transform:uppercase;letter-spacing:.07em;color:var(--muted)}
+  .phase-times dd{margin:0;font-weight:800;font-size:1.35rem;font-variant-numeric:tabular-nums}
 </style>
 </head>
 <body>
@@ -226,17 +232,6 @@
     <div><b>🔁 Log set by set</b><p>On the Workout page, every set has its own reps, total weight (or band) and Done button. Adjust any of them for that set only, then tap Done — your rest timer starts.</p></div>
     <div><b>▶️ Watch first</b><p>Each step loops a 2-sec clip from the reel itself, showing the move exactly as he does it.</p></div>
   </div>
-
-  <!-- WARM-UP -->
-  <section class="phase">
-    <div class="phase-head"><div><h2>Warm-up</h2><p class="phase-sub">Get blood flowing and joints ready — don’t skip this before heavy squats and jumps.</p></div><span class="badge">5–8 min</span></div>
-    <ul class="checklist">
-      <li>Light cardio<small>2–3 min bike, row, jog or skipping</small></li>
-      <li>Leg swings<small>Front-to-back + side-to-side, 10 each way per leg</small></li>
-      <li>Bodyweight squats<small>10–15 slow reps, full depth you can control</small></li>
-      <li>Arm circles<small>10 forward + 10 backward, small to large</small></li>
-    </ul>
-  </section>
 
   <div class="phase" style="margin-bottom:6px"><div class="phase-head"><div><h2>Plan your workout</h2><p class="phase-sub">Watch each clip, then pick your default sets, reps and weight (or band). Every set starts with these values, and you can still change any set during the workout.</p></div><span class="badge">Before you start</span></div></div>
 
@@ -330,18 +325,8 @@
     </article>
   </section>
 
-  <!-- COOL-DOWN -->
-  <section class="phase">
-    <div class="phase-head"><div><h2>Cool-down</h2><p class="phase-sub">Bring your heart rate down and restore range of motion.</p></div><span class="badge">5 min</span></div>
-    <ul class="checklist">
-      <li>Easy breathing<small>1–2 min slow nasal breathing, walk it out</small></li>
-      <li>Quad stretch<small>30–45s per side, knees together</small></li>
-      <li>Hip-flexor stretch<small>30–45s per side, tall torso</small></li>
-      <li>Hamstring stretch<small>30–45s per side, flat back</small></li>
-      <li>Thoracic rotations<small>6–8 slow reps per side, open-book style</small></li>
-    </ul>
-    <div class="safety"><strong>⚠️ Train smart</strong><p>Stop and modify any move if you feel sharp pain. This plan is general training information from a public workout video — it isn’t medical advice. If you’re new to lifting, get a coach to check your squat and hinge form first.</p></div>
-  </section>
+  <!-- SAFETY -->
+  <div class="safety"><strong>⚠️ Train smart</strong><p>Stop and modify any move if you feel sharp pain. This plan is general training information from a public workout video — it isn’t medical advice. If you’re new to lifting, get a coach to check your squat and hinge form first.</p></div>
 
   <div class="start-bar">
     <button class="tbtn primary big-btn" id="startWorkoutBtn" type="button">Start Workout →</button>
@@ -389,7 +374,49 @@
     </div>
   </div>
 
+  <!-- WARM-UP -->
+  <section class="phase">
+    <div class="phase-head"><div><h2>Warm-up</h2><p class="phase-sub">Get blood flowing and joints ready — don’t skip this before heavy squats and jumps.</p></div><span class="badge">5–8 min</span></div>
+    <ul class="checklist">
+      <li>Light cardio<small>2–3 min bike, row, jog or skipping</small></li>
+      <li>Leg swings<small>Front-to-back + side-to-side, 10 each way per leg</small></li>
+      <li>Bodyweight squats<small>10–15 slow reps, full depth you can control</small></li>
+      <li>Arm circles<small>10 forward + 10 backward, small to large</small></li>
+    </ul>
+    <div class="phase-timer" data-phase="warmup">
+      <span class="clock-label">Warm-up time</span>
+      <span class="clock-display">00:00</span>
+      <button class="tbtn primary" type="button" data-act="toggle">Start</button>
+      <button class="tbtn end-btn" type="button" data-act="done" hidden>Done</button>
+      <button class="tbtn" type="button" data-act="reset" hidden>Reset</button>
+    </div>
+  </section>
+
+
   <div id="workoutList"></div>
+
+  <!-- COOL-DOWN -->
+  <section class="phase">
+    <div class="phase-head"><div><h2>Cool-down</h2><p class="phase-sub">Bring your heart rate down and restore range of motion.</p></div><span class="badge">5 min</span></div>
+    <ul class="checklist">
+      <li>Easy breathing<small>1–2 min slow nasal breathing, walk it out</small></li>
+      <li>Quad stretch<small>30–45s per side, knees together</small></li>
+      <li>Hip-flexor stretch<small>30–45s per side, tall torso</small></li>
+      <li>Hamstring stretch<small>30–45s per side, flat back</small></li>
+      <li>Thoracic rotations<small>6–8 slow reps per side, open-book style</small></li>
+    </ul>
+    <div class="phase-timer" data-phase="cooldown">
+      <span class="clock-label">Cool-down time</span>
+      <span class="clock-display">00:00</span>
+      <button class="tbtn primary" type="button" data-act="toggle">Start</button>
+      <button class="tbtn end-btn" type="button" data-act="done" hidden>Done</button>
+      <button class="tbtn" type="button" data-act="reset" hidden>Reset</button>
+    </div>
+  </section>
+
+  <div class="finish-bar">
+    <button class="tbtn primary big-btn" id="finishWorkoutBtn" type="button">Finish Workout →</button>
+  </div>
   </main>
 
   <!-- ================= PAGE 3: SUMMARY ================= -->
@@ -400,17 +427,19 @@
       <div class="summary-time"><small>Total workout time</small><span id="summaryTime">00:00</span></div>
       <span class="badge" id="summaryBadge">🎉 Workout complete</span>
     </div>
+    <dl class="phase-times">
+      <div><dt>Warm-up</dt><dd id="summaryWarmup">Not timed</dd></div>
+      <div><dt>Cool-down</dt><dd id="summaryCooldown">Not timed</dd></div>
+    </dl>
     <table>
       <thead><tr><th>Exercise</th><th class="n">Sets</th><th class="n">Total reps</th><th>Set by set — reps @ total weight / band</th></tr></thead>
       <tbody id="summaryBody"></tbody>
       <tfoot><tr><td>Total</td><td class="n" id="summarySetsTotal">—</td><td class="n" id="summaryRepsTotal">—</td><td class="n">—</td></tr></tfoot>
     </table>
     <div class="summary-actions">
-      <button class="tbtn" id="summaryBack" type="button">← Back to workout</button>
       <button class="tbtn primary" id="summaryReset">Finish &amp; reset — start over</button>
     </div>
   </section>
-  <p class="phase-sub">Don’t forget your cool-down. <span>5 min: easy breathing, quad, hip-flexor and hamstring stretches, thoracic rotations.</span></p>
   </main>
 </div>
 
@@ -469,6 +498,57 @@
   var workoutDoneBtn = document.getElementById('workoutDoneBtn');
   var clockTimer = null, clockStartStamp = 0, clockAccum = 0, clockFinished = false, finishElapsed = 0;
   var workoutState = 'idle'; /* idle | running | paused | finished */
+  /* Warm-up and cool-down each have one count-up timer: Start, then Pause/Resume or Done.
+     "on" means it is not paused; it only accumulates while the workout itself is running. */
+  var phases = ['warmup','cooldown'].map(function(key){
+    var box = document.querySelector('[data-phase="' + key + '"]');
+    return { key: key, on: false, done: false, accum: 0, since: 0, box: box,
+      display: box.querySelector('.clock-display'),
+      toggle: box.querySelector('[data-act="toggle"]'),
+      finish: box.querySelector('[data-act="done"]'),
+      reset: box.querySelector('[data-act="reset"]') };
+  });
+  function phaseMs(ph){ return ph.accum + (ph.since ? Date.now() - ph.since : 0); }
+  function renderPhases(){
+    phases.forEach(function(ph){
+      var ms = phaseMs(ph), started = ph.on || ms > 0;
+      ph.display.textContent = fmtDur(ms);
+      ph.toggle.textContent = ph.done ? 'Done ✓' : (ph.on ? 'Pause' : (started ? 'Resume' : 'Start'));
+      ph.toggle.disabled = ph.done || workoutState !== 'running';
+      ph.finish.hidden = ph.done || !started;
+      ph.finish.disabled = workoutState !== 'running';
+      ph.reset.hidden = !ph.done; /* lets an accidental Done be redone */
+      ph.box.classList.toggle('timing', !!ph.since);
+    });
+  }
+  function syncPhases(){
+    phases.forEach(function(ph){
+      if(workoutState === 'running' && ph.on){ if(!ph.since) ph.since = Date.now(); }
+      else { ph.accum = phaseMs(ph); ph.since = 0; }
+      if(workoutState === 'finished' || workoutState === 'idle') ph.on = false;
+    });
+    renderPhases();
+  }
+  function stopPhase(ph){ ph.on = false; syncPhases(); }
+  function clearPhase(ph){ ph.on = false; ph.done = false; ph.accum = 0; ph.since = 0; }
+  function clearPhases(){ phases.forEach(clearPhase); renderPhases(); }
+  phases.forEach(function(ph){
+    ph.toggle.addEventListener('click', function(){
+      if(workoutState !== 'running' || ph.done) return;
+      if(ph.on){ stopPhase(ph); return; }
+      phases.forEach(function(other){ if(other !== ph) stopPhase(other); });
+      if(ph.key === 'cooldown'){ stopRest(); clearAlert(); }
+      ph.on = true; syncPhases();
+    });
+    ph.finish.addEventListener('click', function(){
+      if(workoutState !== 'running') return;
+      ph.done = true; stopPhase(ph);
+    });
+    ph.reset.addEventListener('click', function(){
+      if(!window.confirm('Reset this timer to zero?')) return;
+      clearPhase(ph); renderPhases();
+    });
+  });
   function clockElapsedMs(){
     if(clockFinished) return finishElapsed;
     return clockAccum + (clockTimer ? (Date.now() - clockStartStamp) : 0);
@@ -479,8 +559,9 @@
     var mm = (h>0 && m<10 ? '0':'') + m, rr = (r<10?'0':'')+r;
     return h>0 ? h + ':' + mm + ':' + rr : mm + ':' + rr;
   }
-  function renderClock(){ var v = fmtDur(clockElapsedMs()); clockDisplay.textContent = v; var pc = document.getElementById('pillClock'); if(pc) pc.textContent = v; }
+  function renderClock(){ var v = fmtDur(clockElapsedMs()); clockDisplay.textContent = v; var pc = document.getElementById('pillClock'); if(pc) pc.textContent = v; renderPhases(); }
   function syncWorkoutUI(){
+    syncPhases();
     var isPaused = workoutState === 'paused';
     var isRunning = workoutState === 'running';
     var isFinished = workoutState === 'finished';
@@ -551,10 +632,7 @@
   var currentPage = null;
   function allowedPage(want){
     if(workoutState === 'idle') return 'plan';
-    if(workoutState === 'finished'){
-      /* Auto-finished (last set ticked) can go back to undo; Done / reset is final */
-      return (want === 'workout' && !workoutEnded) ? 'workout' : 'summary';
-    }
+    if(workoutState === 'finished') return 'summary';
     if(want === 'plan' || want === 'workout') return want;
     return 'workout';
   }
@@ -565,7 +643,6 @@
     if(want !== name) history.replaceState(null, '', '#' + name);
     if(name === 'summary'){
       buildSummary();
-      document.getElementById('summaryBack').hidden = workoutEnded;
     }
     if(name === currentPage) return;
     var first = currentPage === null;
@@ -587,7 +664,9 @@
   window.addEventListener('hashchange', showPage);
   startWorkoutBtn.addEventListener('click', function(){ ensureAudio(); startClock(); go('workout'); });
   document.getElementById('backToPlan').addEventListener('click', function(){ go('plan'); });
-  document.getElementById('summaryBack').addEventListener('click', function(){ go('workout'); });
+  document.getElementById('finishWorkoutBtn').addEventListener('click', function(){
+    if(window.confirm('Finish the workout and see your summary?')) endWorkout();
+  });
 
   /* ---------- Planning state: starting values only ----------
      step._plan holds the STARTING sets / total weight / band from the
@@ -750,8 +829,10 @@
       btn.textContent = row.classList.contains('set-done') ? 'Done ✓' : 'Done';
       if(!wasDone){
         row._doneMode = step._mode;
+        stopPhase(phases[0]); /* logging a set means the warm-up is over */
         var nowComplete = updateProgress();
-        if(!nowComplete && !workoutEnded) startRestTimer();
+        if(nowComplete){ stopRest(); clearAlert(); }
+        else if(!workoutEnded) startRestTimer();
       } else {
         row._doneMode = null;
         updateProgress();
@@ -919,24 +1000,15 @@
       if(!complete) allDone = false;
     });
     bar.style.width = (totalSets ? doneSets/totalSets*100 : 0) + '%';
-    text.textContent = doneSets + ' of ' + totalSets + ' sets done' + (allDone ? ' — workout complete! 🎉' : '');
+    text.textContent = doneSets + ' of ' + totalSets + ' sets done' + (allDone ? ' — all sets done! Cool down, then finish.' : '');
     var pp = document.getElementById('pillProgress'); if(pp) pp.textContent = doneSets + '/' + totalSets;
-    if(allDone && doneSets > 0){
-      if(!clockFinished){
-        finishWorkoutClock();
-        stopRest(); clearAlert();
-        go('summary');
-      }
-    } else if(!workoutEnded){
-      if(clockFinished){
-        clockFinished = false; clockAccum = finishElapsed;
-        if(workoutState === 'finished'){ workoutState = 'paused'; syncWorkoutUI(); }
-        renderClock();
-      }
-    }
     return allDone;
   }
   function buildSummary(){
+    phases.forEach(function(ph){
+      var ms = phaseMs(ph);
+      document.getElementById(ph.key === 'warmup' ? 'summaryWarmup' : 'summaryCooldown').textContent = ms ? fmtDur(ms) : 'Not timed';
+    });
     summaryTime.textContent = fmtDur(clockFinished ? finishElapsed : clockElapsedMs());
     summaryBody.innerHTML = '';
     var totSets = 0, totReps = 0, allComplete = true;
@@ -988,6 +1060,7 @@
     recalcTotalSets();
     if(clockTimer){ clearInterval(clockTimer); clockTimer = null; }
     clockAccum = 0; clockFinished = false; finishElapsed = 0; workoutState = 'idle';
+    clearPhases();
     syncWorkoutUI();
     renderClock();
     stopRest();
@@ -1121,6 +1194,7 @@
       savedAt: Date.now(),
       clock: { state: workoutState, elapsed: clockElapsedMs(), ended: workoutEnded },
       rest: total,
+      phases: phases.map(function(ph){ return { elapsed: phaseMs(ph), on: ph.on, done: ph.done }; }),
       steps: steps.map(function(step){
         return {
           mode: step._mode,
@@ -1176,6 +1250,16 @@
       else workoutState = 'paused';
     }
     else if(workoutState !== 'paused') workoutState = 'idle';
+    /* Older saves could be finished but still reopenable; finished is now always final */
+    if(workoutState === 'finished') workoutEnded = true;
+    var timeAway = workoutState === 'running' ? away : 0; /* zero if it came back paused */
+    phases.forEach(function(ph, i){
+      var saved = (data.phases && data.phases[i]) || {};
+      ph.done = !!saved.done;
+      ph.on = !!saved.on && !ph.done;
+      ph.accum = Math.max(0, Number(saved.elapsed) || 0) + (ph.on ? timeAway : 0);
+      ph.since = 0;
+    });
   }
   restoreWorkout();
   /* Save after each tap or edit (the app's own handlers run first), and when leaving the page */
