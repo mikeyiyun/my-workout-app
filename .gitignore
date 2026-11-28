@@ -2,6 +2,7 @@
 /*
 !/.gitignore
 !/.github/
+!/library/
 !/plans/
 !/scripts/
 .DS_Store

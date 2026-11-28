@@ -3,10 +3,55 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="refresh" content="0; url=tennis-fullbody-workout/workout.html">
+<meta name="color-scheme" content="light dark">
 <title>Workout Planner</title>
+<link rel="icon" href="tennis-fullbody-workout/icons/icon-192.png">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="site.css">
 </head>
 <body>
-<p><a href="tennis-fullbody-workout/workout.html">Open the tennis full-body workout</a></p>
+<main class="wrap">
+  <h1>Workout Planner</h1>
+
+  <h2>Workout plans</h2>
+  <div id="plans"><p class="muted" role="status">Loading…</p></div>
+
+  <h2>Exercise library</h2>
+  <a class="card link-card" href="catalog.html"><h3>Exercise catalog →</h3><span id="total">All exercises, with videos and filters</span></a>
+  <p class="muted">Browse by movement</p>
+  <div class="chips" id="movements"></div>
+</main>
+<script>
+(function(){
+  function el(tag, cls, txt){ var e = document.createElement(tag); if(cls) e.className = cls; if(txt != null) e.textContent = txt; return e; }
+  function getJSON(url){
+    return fetch(url, { cache: 'no-cache' }).then(function(r){
+      if(!r.ok) throw new Error(url + ' returned ' + r.status);
+      return r.json();
+    });
+  }
+  var plans = document.getElementById('plans');
+  getJSON('plans.json').then(function(data){
+    plans.textContent = '';
+    data.plans.forEach(function(plan){
+      var a = plans.appendChild(el('a', 'card link-card'));
+      a.href = plan.url;
+      a.appendChild(el('h3', null, plan.title + ' →'));
+      a.appendChild(el('span', null, plan.summary));
+      a.appendChild(el('span', null, plan.exercises.length + ' exercises'));
+    });
+  }).catch(function(){ plans.textContent = 'The plan list could not be loaded. Reload the page.'; });
+
+  getJSON('library/catalog.json').then(function(data){
+    document.getElementById('total').textContent = data.exercises.length + ' exercises, with videos and filters';
+    data.attributes.movement.forEach(function(movement){
+      var count = data.exercises.filter(function(e){ return e.movement === movement; }).length;
+      if(!count) return;
+      var a = document.getElementById('movements').appendChild(el('a', null, movement + ' (' + count + ')'));
+      a.href = 'catalog.html?movement=' + movement;
+    });
+  }).catch(function(){ document.getElementById('total').textContent = 'The exercise count could not be loaded'; });
+})();
+</script>
 </body>
 </html>

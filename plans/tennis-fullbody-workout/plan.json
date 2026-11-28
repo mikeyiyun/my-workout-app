@@ -1,0 +1,47 @@
+{
+  "id": "tennis-fullbody",
+  "title": "Pro Tennis Gym Workout",
+  "summary": "Full-body strength, power and rotation. About 60–75 minutes.",
+  "page": "workout.html",
+  "legacySaveOrder": ["EX-0001", "EX-0002", "EX-0003", "EX-0004", "EX-0005", "EX-0006", "EX-0007", "EX-0008", "EX-0009", "EX-0010"],
+  "blocks": [
+    {
+      "title": "Block 1 — Power base",
+      "subtitle": "Strength + lateral explosiveness. Alternate the 3 moves.",
+      "badge": "6 reps · 4 rounds · Rest 60–90s",
+      "exercises": [
+        { "id": "EX-0001", "sets": 4, "reps": 6, "unit": "rounds", "note": "Rest 60–90s between rounds" },
+        { "id": "EX-0002", "sets": 4, "reps": 6, "unit": "rounds", "perSide": false, "note": "Explosive — reset fully between reps · Bodyweight, no weight to log" },
+        { "id": "EX-0003", "sets": 4, "reps": 6, "unit": "rounds", "note": "Do both legs before the next round" }
+      ]
+    },
+    {
+      "title": "Block 2 — Press, rotate, split",
+      "subtitle": "Single-arm strength, core rotation, and single-leg power.",
+      "badge": "4 sets each · Rest 60–90s",
+      "exercises": [
+        { "id": "EX-0004", "sets": 4, "reps": 6, "note": "Rest 60–90s between sets" },
+        { "id": "EX-0005", "sets": 4, "reps": 20, "note": "The one high-rep move in this block" },
+        { "id": "EX-0006", "sets": 4, "reps": 6, "note": "Rest 60–90s between sets" }
+      ]
+    },
+    {
+      "title": "Block 3 — Push & pull",
+      "subtitle": "Classic upper-body strength pairing.",
+      "badge": "10 reps · 4 rounds · Rest 45–60s",
+      "exercises": [
+        { "id": "EX-0007", "sets": 4, "reps": 10, "unit": "rounds", "note": "Rest 45–60s between rounds" },
+        { "id": "EX-0008", "sets": 4, "reps": 10, "unit": "rounds", "note": "Rest 45–60s between rounds" }
+      ]
+    },
+    {
+      "title": "Block 4 — Rotational core",
+      "subtitle": "Finish with the rotation power tennis strokes are built on.",
+      "badge": "10 reps · 4 rounds · Rest 45–60s",
+      "exercises": [
+        { "id": "EX-0009", "sets": 4, "reps": 10, "unit": "rounds", "note": "Rest 45–60s between rounds" },
+        { "id": "EX-0010", "sets": 4, "reps": 10, "unit": "rounds", "note": "Last move — nice work 🎾" }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,300 @@
+{
+  "attributes": {
+    "movement": [
+      "squat",
+      "hinge",
+      "lunge",
+      "push",
+      "pull",
+      "rotation",
+      "jump"
+    ],
+    "body_primary": [
+      "legs",
+      "glutes",
+      "chest",
+      "back",
+      "shoulders",
+      "arms",
+      "core"
+    ],
+    "body_secondary": [
+      "legs",
+      "glutes",
+      "chest",
+      "back",
+      "shoulders",
+      "arms",
+      "core"
+    ],
+    "equipment": [
+      "barbell",
+      "dumbbell",
+      "plate",
+      "cable",
+      "bench",
+      "band",
+      "bodyweight"
+    ],
+    "side": [
+      "both",
+      "each-leg",
+      "each-arm",
+      "each-side"
+    ],
+    "load": [
+      "weight-or-band",
+      "none"
+    ],
+    "emphasis": [
+      "standard",
+      "concentric",
+      "eccentric",
+      "isometric",
+      "plyometric"
+    ]
+  },
+  "exercises": [
+    {
+      "id": "EX-0001",
+      "name": "Barbell Back Squat",
+      "movement": "squat",
+      "body_primary": [
+        "legs",
+        "glutes"
+      ],
+      "body_secondary": [
+        "core"
+      ],
+      "equipment": [
+        "barbell"
+      ],
+      "side": "both",
+      "load": "weight-or-band",
+      "emphasis": "standard",
+      "source": "https://www.instagram.com/reel/DgP0ntiRCP0/",
+      "cue": "Brace, hips and chest rise together.",
+      "instructions": "",
+      "mistakes": "",
+      "safety": "",
+      "folder": "exercises/EX-0001-barbell-back-squat"
+    },
+    {
+      "id": "EX-0002",
+      "name": "Lateral Bound",
+      "movement": "jump",
+      "body_primary": [
+        "legs",
+        "glutes"
+      ],
+      "body_secondary": [
+        "core"
+      ],
+      "equipment": [
+        "bodyweight"
+      ],
+      "side": "each-leg",
+      "load": "none",
+      "emphasis": "plyometric",
+      "source": "https://www.instagram.com/reel/DgP0ntiRCP0/",
+      "cue": "Land soft on one leg, knee over toes, stick the landing.",
+      "instructions": "",
+      "mistakes": "",
+      "safety": "",
+      "folder": "exercises/EX-0002-lateral-bound"
+    },
+    {
+      "id": "EX-0003",
+      "name": "Single-Leg Romanian Deadlift",
+      "movement": "hinge",
+      "body_primary": [
+        "glutes",
+        "legs"
+      ],
+      "body_secondary": [
+        "back",
+        "core"
+      ],
+      "equipment": [
+        "dumbbell"
+      ],
+      "side": "each-leg",
+      "load": "weight-or-band",
+      "emphasis": "standard",
+      "source": "https://www.instagram.com/reel/DgP0ntiRCP0/",
+      "cue": "Hinge at hips, flat back, hips square.",
+      "instructions": "",
+      "mistakes": "",
+      "safety": "",
+      "folder": "exercises/EX-0003-single-leg-romanian-deadlift"
+    },
+    {
+      "id": "EX-0004",
+      "name": "Single-Arm Dumbbell Overhead Press",
+      "movement": "push",
+      "body_primary": [
+        "shoulders"
+      ],
+      "body_secondary": [
+        "arms",
+        "core"
+      ],
+      "equipment": [
+        "dumbbell"
+      ],
+      "side": "each-arm",
+      "load": "weight-or-band",
+      "emphasis": "standard",
+      "source": "https://www.instagram.com/reel/DgP0ntiRCP0/",
+      "cue": "Squeeze glutes, press straight up, no back arch.",
+      "instructions": "",
+      "mistakes": "",
+      "safety": "",
+      "folder": "exercises/EX-0004-single-arm-dumbbell-overhead-press"
+    },
+    {
+      "id": "EX-0005",
+      "name": "Standing Plate Twist",
+      "movement": "rotation",
+      "body_primary": [
+        "core"
+      ],
+      "body_secondary": [
+        "shoulders"
+      ],
+      "equipment": [
+        "plate"
+      ],
+      "side": "both",
+      "load": "weight-or-band",
+      "emphasis": "standard",
+      "source": "https://www.instagram.com/reel/DgP0ntiRCP0/",
+      "cue": "Rotate from the trunk, plate close to chest.",
+      "instructions": "",
+      "mistakes": "",
+      "safety": "",
+      "folder": "exercises/EX-0005-standing-plate-twist"
+    },
+    {
+      "id": "EX-0006",
+      "name": "Bulgarian Split Squat",
+      "movement": "lunge",
+      "body_primary": [
+        "legs",
+        "glutes"
+      ],
+      "body_secondary": [
+        "core"
+      ],
+      "equipment": [
+        "dumbbell"
+      ],
+      "side": "each-leg",
+      "load": "weight-or-band",
+      "emphasis": "standard",
+      "source": "https://www.instagram.com/reel/DgP0ntiRCP0/",
+      "cue": "Front foot far enough forward, drive through front foot.",
+      "instructions": "",
+      "mistakes": "",
+      "safety": "",
+      "folder": "exercises/EX-0006-bulgarian-split-squat"
+    },
+    {
+      "id": "EX-0007",
+      "name": "Dumbbell Bench Press",
+      "movement": "push",
+      "body_primary": [
+        "chest"
+      ],
+      "body_secondary": [
+        "shoulders",
+        "arms"
+      ],
+      "equipment": [
+        "dumbbell",
+        "bench"
+      ],
+      "side": "both",
+      "load": "weight-or-band",
+      "emphasis": "standard",
+      "source": "https://www.instagram.com/reel/DgP0ntiRCP0/",
+      "cue": "Shoulder blades pinched, elbows ~45 degrees.",
+      "instructions": "",
+      "mistakes": "",
+      "safety": "",
+      "folder": "exercises/EX-0007-dumbbell-bench-press"
+    },
+    {
+      "id": "EX-0008",
+      "name": "Single-Arm Dumbbell Row",
+      "movement": "pull",
+      "body_primary": [
+        "back"
+      ],
+      "body_secondary": [
+        "arms",
+        "core"
+      ],
+      "equipment": [
+        "dumbbell",
+        "bench"
+      ],
+      "side": "each-arm",
+      "load": "weight-or-band",
+      "emphasis": "standard",
+      "source": "https://www.instagram.com/reel/DgP0ntiRCP0/",
+      "cue": "Flat back, drive elbow to hip, no torso twist.",
+      "instructions": "",
+      "mistakes": "",
+      "safety": "",
+      "folder": "exercises/EX-0008-single-arm-dumbbell-row"
+    },
+    {
+      "id": "EX-0009",
+      "name": "Half-Kneeling Cable Chop",
+      "movement": "rotation",
+      "body_primary": [
+        "core"
+      ],
+      "body_secondary": [
+        "shoulders"
+      ],
+      "equipment": [
+        "cable"
+      ],
+      "side": "each-side",
+      "load": "weight-or-band",
+      "emphasis": "standard",
+      "source": "https://www.instagram.com/reel/DgP0ntiRCP0/",
+      "cue": "Hips still, pull diagonally across to opposite hip.",
+      "instructions": "",
+      "mistakes": "",
+      "safety": "",
+      "folder": "exercises/EX-0009-half-kneeling-cable-chop"
+    },
+    {
+      "id": "EX-0010",
+      "name": "Standing Rotational Cable Pull",
+      "movement": "rotation",
+      "body_primary": [
+        "core"
+      ],
+      "body_secondary": [
+        "back",
+        "shoulders"
+      ],
+      "equipment": [
+        "cable"
+      ],
+      "side": "each-side",
+      "load": "weight-or-band",
+      "emphasis": "standard",
+      "source": "https://www.instagram.com/reel/DgP0ntiRCP0/",
+      "cue": "Rotate through hips and upper back, arms guide.",
+      "instructions": "",
+      "mistakes": "",
+      "safety": "",
+      "folder": "exercises/EX-0010-standing-rotational-cable-pull"
+    }
+  ]
+}

@@ -204,6 +204,11 @@
   .plan-label{flex:0 0 100%;font-size:.7rem;font-weight:800;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
   .plan-sets{flex-wrap:wrap}
   footer{color:var(--muted);font-size:.92rem;padding-top:10px}
+  .home-link{display:inline-block;text-decoration:none}
+  .ex-notes{margin-top:10px}
+  .ex-notes summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center}
+  .ex-notes h4{margin:8px 0 2px;font-size:.9rem}
+  .ex-notes p,.ex-notes ul{margin:0 0 6px;color:var(--muted)}
   .video{position:relative}
   .vtoggle{position:absolute;inset:0;width:100%;border:0;margin:0;padding:12px;background:transparent;cursor:pointer;display:flex;align-items:center;justify-content:center}
   .vtoggle span{background:rgba(0,0,0,.7);color:#fff;font:700 1rem "Barlow",system-ui,sans-serif;padding:10px 18px;border-radius:999px}
@@ -246,11 +251,13 @@
   <!-- ================= PAGE 1: PLAN ================= -->
   <main id="page-plan" data-page="plan">
 
+  <a class="back-link home-link" href="../">← All plans and exercises</a>
+
   <header class="hero">
     <span class="kicker"><i></i> Joaquin Bianchi · Road to 800 ATP</span>
     <h1>Strong. Explosive.<br><span>Fast on court.</span></h1>
     <p class="lede">A pro tennis gym session turned into a follow-along plan — 10 exercises in 4 blocks. Each step loops a 2-second clip cut straight from the original reel. Plan your sets, reps and weights below, log every set during the workout, then get a full summary when you finish.</p>
-    <div class="meta"><span>⏱ ~60–75 min</span><span id="metaSets">4 blocks · 10 exercises · 40 sets</span><span>Effort: leave 2–3 reps in reserve</span><span>Gym equipment needed</span></div>
+    <div class="meta"><span>⏱ ~60–75 min</span><span id="metaSets">Loading…</span><span>Effort: leave 2–3 reps in reserve</span><span>Gym equipment needed</span></div>
     <p class="source">Source workout: <a href="https://www.instagram.com/reel/DgP0ntiRCP0/" target="_blank" rel="noopener">Joaquin Bianchi on Instagram — “Gym Workout As a Pro Tennis Player”</a> · Punta Cana</p>
   </header>
 
@@ -262,101 +269,14 @@
 
   <div class="phase" style="margin-bottom:6px"><div class="phase-head"><div><h2>Plan your workout</h2><p class="phase-sub">Watch each clip, then pick your default sets, reps and weight (or band). Every set starts with these values, and you can still change any set during the workout.</p></div><span class="badge">Before you start</span></div></div>
 
-  <!-- BLOCK 1 -->
-  <section>
-    <div class="phase" style="margin-bottom:6px"><div class="phase-head"><div><h2>Block 1 — Power base</h2><p class="phase-sub">Strength + lateral explosiveness. Alternate the 3 moves.</p></div><span class="badge">6 reps · 4 rounds · Rest 60–90s</span></div></div>
-
-    <article class="step" data-step data-sets="4" data-reps="6" data-weight-label="Total weight (lb)">
-      <div class="video"><video src="clips/01-squat.mp4" poster="posters/01-squat.jpg" muted loop playsinline preload="none" aria-label="Barbell Back Squat — 2-second clip from the original reel, looping"></video></div>
-      <div class="step-body"><div class="step-top"><span class="num">1</span><div><h3>Barbell Back Squat</h3><div class="reps">6 reps · 4 rounds</div></div></div><p class="cue"><b>Form cue</b>Brace, hips and chest rise together.</p></div>
-      <div class="planner"></div>
-      <div class="step-foot"><span class="rest-note">Rest 60–90s between rounds</span></div>
-    </article>
-
-    <article class="step" data-step data-sets="4" data-reps="6">
-      <div class="video"><video src="clips/02-lateral-bounds.mp4" poster="posters/02-lateral-bounds.jpg" muted loop playsinline preload="none" aria-label="Lateral Bounds — 2-second clip from the original reel, looping"></video></div>
-      <div class="step-body"><div class="step-top"><span class="num">2</span><div><h3>Lateral Bounds</h3><div class="reps">6 reps · 4 rounds</div></div></div><p class="cue"><b>Form cue</b>Land soft on one leg, knee over toes, stick the landing.</p></div>
-      <div class="planner"></div>
-      <div class="step-foot"><span class="rest-note">Explosive — reset fully between reps · Bodyweight, no weight to log</span></div>
-    </article>
-
-    <article class="step" data-step data-sets="4" data-reps="6" data-weight-label="Total weight (lb)" data-side-note="Reps are per leg — one set row covers both legs.">
-      <div class="video"><video src="clips/03-single-leg-rdl.mp4" poster="posters/03-single-leg-rdl.jpg" muted loop playsinline preload="none" aria-label="Single-Leg Romanian Deadlift — 2-second clip from the original reel, looping"></video></div>
-      <div class="step-body"><div class="step-top"><span class="num">3</span><div><h3>Single-Leg Romanian Deadlift</h3><div class="reps">6 reps per leg · 4 rounds</div></div></div><p class="cue"><b>Form cue</b>Hinge at hips, flat back, hips square.</p></div>
-      <div class="planner"></div>
-      <div class="step-foot"><span class="rest-note">Do both legs before the next round</span></div>
-    </article>
-  </section>
-
-  <!-- BLOCK 2 -->
-  <section>
-    <div class="phase" style="margin-bottom:6px"><div class="phase-head"><div><h2>Block 2 — Press, rotate, split</h2><p class="phase-sub">Single-arm strength, core rotation, and single-leg power.</p></div><span class="badge">4 sets each · Rest 60–90s</span></div></div>
-
-    <article class="step" data-step data-sets="4" data-reps="6" data-weight-label="Total weight (lb)" data-side-note="Reps are per arm — one set row covers both arms.">
-      <div class="video"><video src="clips/04-overhead-press.mp4" poster="posters/04-overhead-press.jpg" muted loop playsinline preload="none" aria-label="Single-Arm Dumbbell Overhead Press — 2-second clip from the original reel, looping"></video></div>
-      <div class="step-body"><div class="step-top"><span class="num">4</span><div><h3>Single-Arm Dumbbell Overhead Press</h3><div class="reps">6 reps per arm · 4 sets</div></div></div><p class="cue"><b>Form cue</b>Squeeze glutes, press straight up, no back arch.</p></div>
-      <div class="planner"></div>
-      <div class="step-foot"><span class="rest-note">Rest 60–90s between sets</span></div>
-    </article>
-
-    <article class="step" data-step data-sets="4" data-reps="20" data-weight-label="Total weight (lb)">
-      <div class="video"><video src="clips/05-plate-twists.mp4" poster="posters/05-plate-twists.jpg" muted loop playsinline preload="none" aria-label="Plate Twists — 2-second clip from the original reel, looping"></video></div>
-      <div class="step-body"><div class="step-top"><span class="num">5</span><div><h3>Plate Twists</h3><div class="reps">20 reps · 4 sets</div></div></div><p class="cue"><b>Form cue</b>Rotate from the trunk, plate close to chest.</p></div>
-      <div class="planner"></div>
-      <div class="step-foot"><span class="rest-note">The one high-rep move in this block</span></div>
-    </article>
-
-    <article class="step" data-step data-sets="4" data-reps="6" data-weight-label="Total weight (lb)" data-side-note="Reps are per leg — one set row covers both legs.">
-      <div class="video"><video src="clips/06-bulgarian-split-squat.mp4" poster="posters/06-bulgarian-split-squat.jpg" muted loop playsinline preload="none" aria-label="Bulgarian Split Squat — 2-second clip from the original reel, looping"></video></div>
-      <div class="step-body"><div class="step-top"><span class="num">6</span><div><h3>Bulgarian Split Squat — with dumbbells</h3><div class="reps">6 reps per leg · 4 sets</div></div></div><p class="cue"><b>Form cue</b>Front foot far enough forward, drive through front foot.</p></div>
-      <div class="planner"></div>
-      <div class="step-foot"><span class="rest-note">Rest 60–90s between sets</span></div>
-    </article>
-  </section>
-
-  <!-- BLOCK 3 -->
-  <section>
-    <div class="phase" style="margin-bottom:6px"><div class="phase-head"><div><h2>Block 3 — Push &amp; pull</h2><p class="phase-sub">Classic upper-body strength pairing.</p></div><span class="badge">10 reps · 4 rounds · Rest 45–60s</span></div></div>
-
-    <article class="step" data-step data-sets="4" data-reps="10" data-weight-label="Total weight (lb)">
-      <div class="video"><video src="clips/07-dumbbell-bench-press.mp4" poster="posters/07-dumbbell-bench-press.jpg" muted loop playsinline preload="none" aria-label="Dumbbell Bench Press — 2-second clip from the original reel, looping"></video></div>
-      <div class="step-body"><div class="step-top"><span class="num">7</span><div><h3>Dumbbell Bench Press</h3><div class="reps">10 reps · 4 rounds</div></div></div><p class="cue"><b>Form cue</b>Shoulder blades pinched, elbows ~45 degrees.</p></div>
-      <div class="planner"></div>
-      <div class="step-foot"><span class="rest-note">Rest 45–60s between rounds</span></div>
-    </article>
-
-    <article class="step" data-step data-sets="4" data-reps="10" data-weight-label="Total weight (lb)" data-side-note="Reps are per arm — one set row covers both arms.">
-      <div class="video"><video src="clips/08-dumbbell-row.mp4" poster="posters/08-dumbbell-row.jpg" muted loop playsinline preload="none" aria-label="Single-Arm Dumbbell Row — 2-second clip from the original reel, looping"></video></div>
-      <div class="step-body"><div class="step-top"><span class="num">8</span><div><h3>Single-Arm Dumbbell Row</h3><div class="reps">10 reps per arm · 4 rounds</div></div></div><p class="cue"><b>Form cue</b>Flat back, drive elbow to hip, no torso twist.</p></div>
-      <div class="planner"></div>
-      <div class="step-foot"><span class="rest-note">Rest 45–60s between rounds</span></div>
-    </article>
-  </section>
-
-  <!-- BLOCK 4 -->
-  <section>
-    <div class="phase" style="margin-bottom:6px"><div class="phase-head"><div><h2>Block 4 — Rotational core</h2><p class="phase-sub">Finish with the rotation power tennis strokes are built on.</p></div><span class="badge">10 reps · 4 rounds · Rest 45–60s</span></div></div>
-
-    <article class="step" data-step data-sets="4" data-reps="10" data-weight-label="Total weight (lb)" data-side-note="Reps are per side — one set row covers both sides.">
-      <div class="video"><video src="clips/09-kneeling-cable-chop.mp4" poster="posters/09-kneeling-cable-chop.jpg" muted loop playsinline preload="none" aria-label="Kneeling Cable Chop — 2-second clip from the original reel, looping"></video></div>
-      <div class="step-body"><div class="step-top"><span class="num">9</span><div><h3>Kneeling Cable Chop</h3><div class="reps">10 reps per side · 4 rounds</div></div></div><p class="cue"><b>Form cue</b>Hips still, pull diagonally across to opposite hip.</p></div>
-      <div class="planner"></div>
-      <div class="step-foot"><span class="rest-note">Rest 45–60s between rounds</span></div>
-    </article>
-
-    <article class="step" data-step data-sets="4" data-reps="10" data-weight-label="Total weight (lb)" data-side-note="Reps are per side — one set row covers both sides.">
-      <div class="video"><video src="clips/10-standing-cable-pull.mp4" poster="posters/10-standing-cable-pull.jpg" muted loop playsinline preload="none" aria-label="Standing Rotational Cable Pull — 2-second clip from the original reel, looping"></video></div>
-      <div class="step-body"><div class="step-top"><span class="num">10</span><div><h3>Standing Rotational Cable Pull</h3><div class="reps">10 reps per side · 4 rounds</div></div></div><p class="cue"><b>Form cue</b>Rotate through hips and upper back, arms guide.</p></div>
-      <div class="planner"></div>
-      <div class="step-foot"><span class="rest-note">Last move — nice work 🎾</span></div>
-    </article>
-  </section>
+  <!-- Blocks and exercises come from plan.json and the exercise library -->
+  <div id="planBlocks"><p class="plan-bw" id="loadMsg" role="status">Loading exercises…</p></div>
 
   <!-- SAFETY -->
   <div class="safety"><strong>⚠️ Train smart</strong><p>Stop and modify any move if you feel sharp pain. This plan is general training information from a public workout video — it isn’t medical advice. If you’re new to lifting, get a coach to check your squat and hinge form first.</p></div>
 
   <div class="start-bar">
-    <button class="tbtn primary big-btn" id="startWorkoutBtn" type="button">Start Workout →</button>
+    <button class="tbtn primary big-btn" id="startWorkoutBtn" type="button" disabled>Start Workout →</button>
   </div>
 
   <footer>Built from Joaquin Bianchi’s reel — <a href="https://www.instagram.com/reel/DgP0ntiRCP0/" target="_blank" rel="noopener">instagram.com/reel/DgP0ntiRCP0</a>. Every clip is a 2-second cut from that reel, looping in place.</footer>
@@ -370,7 +290,7 @@
   <div class="dock" id="dock" aria-label="Workout timers">
     <div class="dock-total">
       <span class="dock-stack">
-        <span class="dock-label"><span id="progressText">0/40</span> sets</span>
+        <span class="dock-label"><span id="progressText">0/0</span> sets</span>
         <span class="dock-time" id="clockDisplay" title="Total workout time">00:00</span>
       </span>
       <button class="tbtn ico" id="workoutMainBtn" type="button">Pause</button>
@@ -486,8 +406,8 @@
 </div>
 
 <script>
-(function(){
-  /* Plan cards are written in the HTML; a matching logging card is built for the Workout page.
+function startApp(plan){
+  /* Plan cards are built by renderPlan; a matching logging card is built for the Workout page.
      steps[i] is the logging card and steps[i]._card is its plan card. */
   var workoutList = document.getElementById('workoutList');
   function el(tag, cls, txt){ var e = document.createElement(tag); if(cls) e.className = cls; if(txt != null) e.textContent = txt; return e; }
@@ -515,10 +435,13 @@
     top.appendChild(el('span', 'ex-progress'));
     body.appendChild(top);
     body.appendChild(card.querySelector('.cue').cloneNode(true));
+    var notes = card.querySelector('.ex-notes');
+    if(notes) body.appendChild(notes.cloneNode(true));
     step.appendChild(body);
     step.appendChild(el('div', 'tracker'));
     step.appendChild(card.querySelector('.step-foot').cloneNode(true));
     step._card = card;
+    step._id = card.getAttribute('data-id');
     workoutList.appendChild(step);
     return step;
   });
@@ -998,7 +921,7 @@
     totalSets = 0;
     steps.forEach(function(s){ totalSets += s.querySelectorAll('.set-row').length; });
     var ms = document.getElementById('metaSets');
-    if(ms) ms.textContent = '4 blocks · 10 exercises · ' + totalSets + ' sets';
+    if(ms) ms.textContent = plan.blocks.length + ' blocks · ' + steps.length + ' exercises · ' + totalSets + ' sets';
   }
   function addSet(step){
     var wrap = step.querySelector('.sets-wrap');
@@ -1332,7 +1255,7 @@
   }
   workoutEndBtn.addEventListener('click', endWorkout);
   /* ---------- Saved workout: kept in this browser only, restored on reopen ---------- */
-  var SAVE_KEY = 'workout:tennis-fullbody:v1';
+  var SAVE_KEY = 'workout:' + plan.id + ':v1';
   var STALE_MS = 6 * 60 * 60 * 1000; /* a clock left running longer than this comes back paused */
   function snapshot(){
     return {
@@ -1342,6 +1265,7 @@
       phases: phases.map(function(ph){ return { elapsed: phaseMs(ph), on: ph.on, done: ph.done, shelved: ph.shelved }; }),
       steps: steps.map(function(step){
         return {
+          id: step._id,
           mode: step._mode,
           plan: { mode: step._plan.mode, band: step._plan.band, weight: step._plan.weight, reps: step._plan.reps },
           rows: Array.prototype.map.call(step.querySelectorAll('.set-row'), function(r){
@@ -1359,11 +1283,19 @@
   function restoreWorkout(){
     var data = null;
     try{ data = JSON.parse(localStorage.getItem(SAVE_KEY)); }catch(e){}
-    if(!data || !data.clock || !Array.isArray(data.steps) || data.steps.length !== steps.length) return;
-    var valid = data.steps.every(function(d){ return d && d.plan && Array.isArray(d.rows) && d.rows.length >= 1 && d.rows.length <= 8 && d.rows.every(Boolean); });
-    if(!valid) return;
-    steps.forEach(function(step, i){
-      var d = data.steps[i];
+    if(!data || !data.clock || !Array.isArray(data.steps)) return;
+    /* Saved exercises are matched by library ID, so reordering the plan cannot move sets to another exercise.
+       Older saves have no IDs: they follow the order in plan.legacySaveOrder. */
+    var legacy = plan.legacySaveOrder || [];
+    var byId = {};
+    data.steps.forEach(function(d, i){
+      var id = d && (d.id || (data.steps.length === legacy.length ? legacy[i] : null));
+      if(id && d.plan && Array.isArray(d.rows) && d.rows.length >= 1 && d.rows.length <= 8 && d.rows.every(Boolean)) byId[id] = d;
+    });
+    if(!steps.some(function(step){ return byId[step._id]; })) return;
+    steps.forEach(function(step){
+      var d = byId[step._id];
+      if(!d) return; /* new to the plan since this was saved: keep the plan defaults */
       step._mode = d.mode;
       step._plan.mode = d.plan.mode; step._plan.band = d.plan.band; step._plan.weight = d.plan.weight;
       if(d.plan.reps >= 1) step._plan.reps = d.plan.reps;
@@ -1421,11 +1353,11 @@
   paintSetRows(); renderDock();
   progressReady = true; /* restoring a saved workout must not auto-start anything */
   showPage();
-})();
+}
 </script>
 <script>
 /* Click-to-play: nothing loads until asked; only one clip plays at a time */
-(function(){
+function startVideos(){
   var videos = Array.prototype.slice.call(document.querySelectorAll('.video video'));
   videos.forEach(function(v){
     var name = (v.getAttribute('aria-label') || 'exercise video').split(' — ')[0];
@@ -1456,6 +1388,104 @@
     v.addEventListener('error', fail);
     v.parentNode.appendChild(btn);
     show('▶ Play', 'Play video');
+  });
+}
+</script>
+<script>
+/* ---------- Load the plan and the exercise library, build the plan cards, then start ---------- */
+(function(){
+  var LIBRARY = '../library/';
+  var PER = { 'each-leg': ['leg','legs'], 'each-arm': ['arm','arms'], 'each-side': ['side','sides'] };
+  function el(tag, cls, txt){ var e = document.createElement(tag); if(cls) e.className = cls; if(txt != null) e.textContent = txt; return e; }
+  function getJSON(url){
+    return fetch(url, { cache: 'no-cache' }).then(function(r){
+      if(!r.ok) throw new Error(url + ' returned ' + r.status);
+      return r.json();
+    });
+  }
+  /* Library text is plain paragraphs and "-" lists */
+  function addText(parent, text){
+    text.split(/\n\s*\n/).forEach(function(chunk){
+      var lines = chunk.trim().split('\n');
+      if(lines.every(function(l){ return /^- /.test(l.trim()); })){
+        var ul = parent.appendChild(el('ul'));
+        lines.forEach(function(l){ ul.appendChild(el('li', null, l.trim().slice(2))); });
+      } else parent.appendChild(el('p', null, lines.join(' ')));
+    });
+  }
+  function buildNotes(ex){
+    var parts = [['Instructions', ex.instructions], ['Common mistakes', ex.mistakes], ['Safety', ex.safety]].filter(function(p){ return p[1]; });
+    if(!parts.length) return null;
+    var box = el('details', 'ex-notes');
+    box.appendChild(el('summary', null, 'How to do it'));
+    parts.forEach(function(p){ box.appendChild(el('h4', null, p[0])); addText(box, p[1]); });
+    return box;
+  }
+  function buildCard(item, ex, num){
+    var per = item.perSide === false ? null : PER[ex.side];
+    var card = el('article', 'step');
+    card.setAttribute('data-step', '');
+    card.setAttribute('data-id', ex.id);
+    card.setAttribute('data-sets', item.sets);
+    card.setAttribute('data-reps', item.reps);
+    if(ex.load !== 'none') card.setAttribute('data-weight-label', 'Total weight (lb)');
+    if(per) card.setAttribute('data-side-note', 'Reps are per ' + per[0] + ' — one set row covers both ' + per[1] + '.');
+    var video = el('video');
+    video.src = LIBRARY + ex.folder + '/clip.mp4';
+    video.poster = LIBRARY + ex.folder + '/poster.jpg';
+    video.muted = true; video.loop = true; video.preload = 'none';
+    video.setAttribute('muted', ''); video.setAttribute('loop', ''); video.setAttribute('playsinline', '');
+    video.setAttribute('aria-label', ex.name + ' — demonstration clip, looping');
+    card.appendChild(el('div', 'video')).appendChild(video);
+    var body = card.appendChild(el('div', 'step-body'));
+    var top = body.appendChild(el('div', 'step-top'));
+    top.appendChild(el('span', 'num', String(num)));
+    var title = top.appendChild(el('div'));
+    title.appendChild(el('h3', null, ex.name));
+    title.appendChild(el('div', 'reps', item.reps + ' reps' + (per ? ' per ' + per[0] : '') + ' · ' + item.sets + ' ' + (item.unit || 'sets') + (item.tempo ? ' · Tempo ' + item.tempo : '')));
+    var cue = body.appendChild(el('p', 'cue'));
+    cue.appendChild(el('b', null, 'Form cue'));
+    cue.appendChild(document.createTextNode(ex.cue));
+    var notes = buildNotes(ex);
+    if(notes) body.appendChild(notes);
+    card.appendChild(el('div', 'planner'));
+    card.appendChild(el('div', 'step-foot')).appendChild(el('span', 'rest-note', item.note || ''));
+    return card;
+  }
+  function renderPlan(plan, catalog){
+    var byId = {};
+    catalog.exercises.forEach(function(ex){ byId[ex.id] = ex; });
+    var frag = document.createDocumentFragment(), num = 0;
+    plan.blocks.forEach(function(block){
+      var section = frag.appendChild(el('section'));
+      var phase = section.appendChild(el('div', 'phase'));
+      phase.style.marginBottom = '6px';
+      var head = phase.appendChild(el('div', 'phase-head'));
+      var text = head.appendChild(el('div'));
+      text.appendChild(el('h2', null, block.title));
+      text.appendChild(el('p', 'phase-sub', block.subtitle));
+      head.appendChild(el('span', 'badge', block.badge));
+      block.exercises.forEach(function(item){
+        var ex = byId[item.id];
+        if(!ex) throw new Error(item.id + ' is not in the exercise library');
+        section.appendChild(buildCard(item, ex, ++num));
+      });
+    });
+    var holder = document.getElementById('planBlocks');
+    holder.textContent = '';
+    holder.appendChild(frag);
+  }
+  Promise.all([getJSON('plan.json'), getJSON(LIBRARY + 'catalog.json')]).then(function(data){
+    renderPlan(data[0], data[1]);
+    startApp(data[0]);
+    startVideos();
+    document.getElementById('startWorkoutBtn').disabled = false;
+  }).catch(function(error){
+    console.error(error);
+    var msg = document.getElementById('loadMsg') || document.getElementById('planBlocks').appendChild(el('p', 'plan-bw'));
+    msg.textContent = location.protocol === 'file:'
+      ? 'Exercises can’t load from a double-clicked file. Preview through a local web server (see library/README.md).'
+      : 'The exercises could not be loaded. Check your connection and reload the page. Your saved workout has not been changed.';
   });
 })();
 </script>

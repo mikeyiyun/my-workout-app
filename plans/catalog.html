@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Exercise Catalog</title>
+<link rel="icon" href="tennis-fullbody-workout/icons/icon-192.png">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="site.css">
+</head>
+<body>
+<main class="wrap">
+  <a href="./">← All plans and exercises</a>
+  <h1>Exercise catalog</h1>
+  <form class="filters" id="filters">
+    <label>Search<input type="search" name="q" placeholder="Name or ID" autocomplete="off"></label>
+  </form>
+  <div class="count"><span id="count" role="status">Loading…</span><button type="button" id="clear" hidden>Clear filters</button></div>
+  <div class="grid" id="grid"></div>
+</main>
+<script>
+(function(){
+  var FILTERS = [
+    { name: 'movement', label: 'Movement', values: 'movement', get: function(e){ return [e.movement]; } },
+    { name: 'body', label: 'Body part', values: 'body_primary', get: function(e){ return e.body_primary.concat(e.body_secondary); } },
+    { name: 'equipment', label: 'Equipment', values: 'equipment', get: function(e){ return e.equipment; } },
+    { name: 'side', label: 'Side', values: 'side', get: function(e){ return [e.side]; } },
+    { name: 'emphasis', label: 'Emphasis', values: 'emphasis', get: function(e){ return [e.emphasis]; } }
+  ];
+  var form = document.getElementById('filters');
+  var grid = document.getElementById('grid');
+  var count = document.getElementById('count');
+  var clear = document.getElementById('clear');
+  function el(tag, cls, txt){ var e = document.createElement(tag); if(cls) e.className = cls; if(txt != null) e.textContent = txt; return e; }
+  function getJSON(url){
+    return fetch(url, { cache: 'no-cache' }).then(function(r){
+      if(!r.ok) throw new Error(url + ' returned ' + r.status);
+      return r.json();
+    });
+  }
+  /* Library text is plain paragraphs and "-" lists */
+  function addText(parent, text){
+    text.split(/\n\s*\n/).forEach(function(chunk){
+      var lines = chunk.trim().split('\n');
+      if(lines.every(function(l){ return /^- /.test(l.trim()); })){
+        var ul = parent.appendChild(el('ul'));
+        lines.forEach(function(l){ ul.appendChild(el('li', null, l.trim().slice(2))); });
+      } else parent.appendChild(el('p', null, lines.join(' ')));
+    });
+  }
+  function buildCard(ex, plans){
+    var card = el('article', 'card');
+    card.id = ex.id;
+    var video = card.appendChild(el('video'));
+    video.src = 'library/' + ex.folder + '/clip.mp4';
+    video.poster = 'library/' + ex.folder + '/poster.jpg';
+    video.preload = 'none'; video.controls = true; video.loop = true; video.muted = true;
+    video.setAttribute('playsinline', '');
+    video.setAttribute('aria-label', ex.name + ' demonstration clip');
+    video.addEventListener('play', function(){
+      grid.querySelectorAll('video').forEach(function(v){ if(v !== video) v.pause(); });
+    });
+    var body = card.appendChild(el('div', 'card-body'));
+    var id = body.appendChild(el('a', 'id', ex.id));
+    id.href = '#' + ex.id;
+    body.appendChild(el('h3', null, ex.name));
+    var list = body.appendChild(el('dl'));
+    [['Movement', ex.movement], ['Primary', ex.body_primary.join(', ')], ['Secondary', ex.body_secondary.join(', ') || '—'],
+     ['Equipment', ex.equipment.join(', ')], ['Side', ex.side], ['Emphasis', ex.emphasis]].forEach(function(row){
+      list.appendChild(el('dt', null, row[0]));
+      list.appendChild(el('dd', null, row[1]));
+    });
+    var more = body.appendChild(el('details'));
+    more.appendChild(el('summary', null, 'Instructions'));
+    [['Form cue', ex.cue], ['How to do it', ex.instructions], ['Common mistakes', ex.mistakes], ['Safety', ex.safety]].forEach(function(part){
+      if(!part[1]) return;
+      more.appendChild(el('h4', null, part[0]));
+      addText(more, part[1]);
+    });
+    var used = plans.filter(function(p){ return p.exercises.indexOf(ex.id) >= 0; });
+    var usedLine = body.appendChild(el('p', 'muted', used.length ? 'Used in: ' : 'Not used in a plan yet'));
+    used.forEach(function(plan, i){
+      if(i) usedLine.appendChild(document.createTextNode(', '));
+      usedLine.appendChild(el('a', null, plan.title)).href = plan.url;
+    });
+    if(/^https:\/\//.test(ex.source)){
+      var source = body.appendChild(el('p')).appendChild(el('a', null, 'Video source'));
+      source.href = ex.source; source.target = '_blank'; source.rel = 'noopener';
+    } else body.appendChild(el('p', 'muted', 'Video source: ' + ex.source));
+    return card;
+  }
+
+  Promise.all([getJSON('library/catalog.json'), getJSON('plans.json')]).then(function(data){
+    var catalog = data[0], plans = data[1].plans;
+    var start = new URLSearchParams(location.search);
+    FILTERS.forEach(function(f){
+      var label = form.appendChild(el('label', null, f.label));
+      var select = label.appendChild(el('select'));
+      select.name = f.name;
+      select.appendChild(el('option', null, 'All')).value = '';
+      catalog.attributes[f.values].forEach(function(value){
+        /* only offer values that match at least one exercise */
+        if(catalog.exercises.some(function(e){ return f.get(e).indexOf(value) >= 0; }))
+          select.appendChild(el('option', null, value)).value = value;
+      });
+      select.value = start.get(f.name) || '';
+      if(select.selectedIndex < 0) select.value = '';
+    });
+    form.elements.q.value = start.get('q') || '';
+    var cards = catalog.exercises.map(function(ex){ return { ex: ex, node: grid.appendChild(buildCard(ex, plans)) }; });
+
+    function apply(){
+      var words = form.elements.q.value.trim().toLowerCase();
+      var params = new URLSearchParams();
+      if(words) params.set('q', words);
+      FILTERS.forEach(function(f){ var v = form.elements[f.name].value; if(v) params.set(f.name, v); });
+      var shown = 0;
+      cards.forEach(function(c){
+        var match = (c.ex.id + ' ' + c.ex.name).toLowerCase().indexOf(words) >= 0 && FILTERS.every(function(f){
+          var v = form.elements[f.name].value;
+          return !v || f.get(c.ex).indexOf(v) >= 0;
+        });
+        c.node.hidden = !match;
+        if(match) shown++; else c.node.querySelector('video').pause();
+      });
+      count.textContent = shown + ' of ' + cards.length + ' exercises';
+      var query = params.toString();
+      clear.hidden = !query;
+      history.replaceState(null, '', location.pathname + (query ? '?' + query : '') + location.hash);
+    }
+    form.addEventListener('input', apply);
+    form.addEventListener('submit', function(e){ e.preventDefault(); });
+    clear.addEventListener('click', function(){ form.reset(); Array.prototype.forEach.call(form.querySelectorAll('select'), function(s){ s.value = ''; }); form.elements.q.value = ''; apply(); });
+    apply();
+    var target = location.hash && document.getElementById(location.hash.slice(1));
+    if(target) target.scrollIntoView();
+  }).catch(function(error){
+    console.error(error);
+    count.textContent = 'The catalog could not be loaded. Reload the page.';
+  });
+})();
+</script>
+</body>
+</html>

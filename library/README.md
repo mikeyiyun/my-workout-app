@@ -1,0 +1,87 @@
+# Exercise library
+
+The one place for exercise videos, posters, instructions and attributes. Every
+workout plan picks exercises from here by ID. Browse them in
+[CATALOG.md](CATALOG.md) or on the site's catalog page.
+
+## Layout
+
+```
+library/
+  catalog.json, CATALOG.md      generated, do not edit
+  exercises/
+    EX-0001-barbell-back-squat/
+      exercise.md               attributes and instructions
+      clip.mp4                  standard demonstration
+      poster.jpg                cover image
+```
+
+## Naming
+
+- Folder: `<ID>-<name>`, with the name in lowercase words joined by hyphens.
+  Spell words out (`romanian-deadlift`, not `rdl`).
+- ID: `EX-` and four digits, in running order. It never changes and is never
+  reused, even if the exercise is removed. It says nothing about the exercise.
+- Plans refer to the ID only, so a folder or exercise can be renamed freely.
+- File names are always `exercise.md`, `clip.mp4`, `poster.jpg`. Keep extra
+  demonstrations as `clip-2.mp4`, `clip-3.mp4` (the pages do not show them yet).
+
+## Attributes
+
+All are required. Lists go in square brackets. Only `body_secondary` may be empty.
+
+| Attribute | Allowed values |
+|---|---|
+| `movement` | squat, hinge, lunge, push, pull, rotation, jump |
+| `body_primary`, `body_secondary` | legs, glutes, chest, back, shoulders, arms, core |
+| `equipment` | barbell, dumbbell, plate, cable, bench, band, bodyweight |
+| `side` | both, each-leg, each-arm, each-side |
+| `load` | weight-or-band (log a weight or band), none |
+| `emphasis` | standard, concentric, eccentric, isometric, plyometric |
+
+`source` is where the clip came from. Timing such as a 3-second lowering belongs
+in a plan, not here. Make a new exercise only when it needs a different video or
+different instructions.
+
+To allow a new value, add it to `scripts/build-catalog.py` and to this table.
+
+## Instructions
+
+`exercise.md` has four headings: `## Form cue` (required, one or two sentences),
+`## Instructions`, `## Common mistakes` and `## Safety`. Empty ones are hidden.
+Use plain paragraphs and `-` lists; other Markdown shows as typed.
+
+## Add or change an exercise
+
+1. Add or edit the folder under `exercises/`. For a new one, take the next ID.
+2. Make the poster from the clip (macOS). This overwrites that poster:
+   `swift scripts/make-posters.swift library/exercises/EX-0011-new-name`
+3. Rebuild the catalog: `python3 scripts/build-catalog.py`
+4. Commit the folder and the generated files together. Publishing stops if the
+   catalog is out of date or a check fails.
+
+## Plans
+
+Each plan has a `plans/<plan>/plan.json`:
+
+- Plan: `id` (never change it, saved workouts use it), `title`, `summary`,
+  `page`, `blocks`.
+- Block: `title`, `subtitle`, `badge`, `exercises`.
+- Exercise: `id`, `sets` (1–8), `reps`. Optional: `unit` ("rounds" instead of
+  "sets"), `note`, `tempo`, `perSide` (`false` hides the per-leg, per-arm or
+  per-side wording).
+
+A plan decides order, volume, rest, tempo and its own notes. Names, videos,
+posters, cues and instructions always come from the library.
+
+## Preview on this Mac
+
+The pages load JSON files, which browsers block when a file is double-clicked.
+From the project root:
+
+```
+python3 -m http.server 8000 --directory plans
+```
+
+Then open <http://localhost:8000/>. `plans/library` is a link to `../library`;
+keep it, because it is how the site publishes this folder.

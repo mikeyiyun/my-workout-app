@@ -1,38 +1,22 @@
-// Saves the first frame of each clip as its cover image (macOS only).
-//   clips/<name>.mp4  ->  posters/<name>.jpg   (existing covers are overwritten)
+// Saves the first frame of an exercise clip as its cover image (macOS only).
+//   <exercise folder>/clip.mp4  ->  <exercise folder>/poster.jpg   (an existing cover is overwritten)
 //
-// Usage, from the project root:
-//   swift scripts/make-posters.swift plans/tennis-fullbody-workout
+// Usage, from the project root, naming one or more exercise folders:
+//   swift scripts/make-posters.swift library/exercises/EX-0001-barbell-back-squat
 
 import AVFoundation
 import AppKit
 
-let args = CommandLine.arguments
-guard args.count == 2 else {
-    print("Usage: swift scripts/make-posters.swift <plan folder>")
+let folders = CommandLine.arguments.dropFirst().map { URL(fileURLWithPath: $0, isDirectory: true) }
+guard !folders.isEmpty else {
+    print("Usage: swift scripts/make-posters.swift <exercise folder> ...")
     exit(1)
 }
-
-let plan = URL(fileURLWithPath: args[1], isDirectory: true)
-let clips = plan.appendingPathComponent("clips")
-let posters = plan.appendingPathComponent("posters")
-let fm = FileManager.default
-
-guard let files = try? fm.contentsOfDirectory(atPath: clips.path) else {
-    print("No clips folder found at \(clips.path)")
-    exit(1)
-}
-let videos = files.filter { $0.lowercased().hasSuffix(".mp4") && !$0.hasPrefix(".") }.sorted()
-if videos.isEmpty {
-    print("No .mp4 files in \(clips.path)")
-    exit(1)
-}
-
 var failures = 0
-for file in videos {
-    let name = (file as NSString).deletingPathExtension + ".jpg"
+for folder in folders {
+    let name = folder.lastPathComponent
     do {
-        let generator = AVAssetImageGenerator(asset: AVURLAsset(url: clips.appendingPathComponent(file)))
+        let generator = AVAssetImageGenerator(asset: AVURLAsset(url: folder.appendingPathComponent("clip.mp4")))
         generator.appliesPreferredTrackTransform = true
         generator.maximumSize = CGSize(width: 720, height: 1280)
         generator.requestedTimeToleranceBefore = .zero
@@ -42,13 +26,12 @@ for file in videos {
             .representation(using: .jpeg, properties: [.compressionFactor: 0.8]) else {
             throw CocoaError(.fileWriteUnknown)
         }
-        try fm.createDirectory(at: posters, withIntermediateDirectories: true)
-        try jpeg.write(to: posters.appendingPathComponent(name), options: .atomic)
-        print("OK      \(file) -> posters/\(name)")
+        try jpeg.write(to: folder.appendingPathComponent("poster.jpg"), options: .atomic)
+        print("OK      \(name)/poster.jpg")
     } catch {
         failures += 1
-        print("FAILED  \(file): \(error.localizedDescription)")
+        print("FAILED  \(name): \(error.localizedDescription)")
     }
 }
-print("\(videos.count - failures) of \(videos.count) covers created")
+print("\(folders.count - failures) of \(folders.count) covers created")
 exit(failures == 0 ? 0 : 1)
