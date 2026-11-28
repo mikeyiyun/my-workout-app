@@ -23,7 +23,7 @@ ALLOWED = {
     "body_primary": BODY,
     "body_secondary": BODY,
     "equipment": ["barbell", "dumbbell", "plate", "cable", "bench", "band", "bodyweight"],
-    "side": ["both", "each-leg", "each-arm", "each-side"],
+    "side": ["unilateral", "bilateral"],
     "load": ["weight-or-band", "none"],
     "emphasis": ["standard", "concentric", "eccentric", "isometric", "plyometric"],
 }

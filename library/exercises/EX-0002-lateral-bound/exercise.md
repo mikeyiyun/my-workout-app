@@ -5,7 +5,7 @@ movement: jump
 body_primary: [legs, glutes]
 body_secondary: [core]
 equipment: [bodyweight]
-side: each-leg
+side: unilateral
 load: none
 emphasis: plyometric
 source: https://www.instagram.com/reel/DgP0ntiRCP0/

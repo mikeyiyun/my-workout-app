@@ -5,7 +5,7 @@ movement: pull
 body_primary: [back]
 body_secondary: [arms, core]
 equipment: [dumbbell, bench]
-side: each-arm
+side: unilateral
 load: weight-or-band
 emphasis: standard
 source: https://www.instagram.com/reel/DgP0ntiRCP0/

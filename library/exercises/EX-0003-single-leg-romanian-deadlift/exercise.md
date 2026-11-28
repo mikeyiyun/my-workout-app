@@ -5,7 +5,7 @@ movement: hinge
 body_primary: [glutes, legs]
 body_secondary: [back, core]
 equipment: [dumbbell]
-side: each-leg
+side: unilateral
 load: weight-or-band
 emphasis: standard
 source: https://www.instagram.com/reel/DgP0ntiRCP0/

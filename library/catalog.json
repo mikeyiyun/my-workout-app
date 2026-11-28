@@ -37,10 +37,8 @@
       "bodyweight"
     ],
     "side": [
-      "both",
-      "each-leg",
-      "each-arm",
-      "each-side"
+      "unilateral",
+      "bilateral"
     ],
     "load": [
       "weight-or-band",
@@ -69,7 +67,7 @@
       "equipment": [
         "barbell"
       ],
-      "side": "both",
+      "side": "bilateral",
       "load": "weight-or-band",
       "emphasis": "standard",
       "source": "https://www.instagram.com/reel/DgP0ntiRCP0/",
@@ -93,7 +91,7 @@
       "equipment": [
         "bodyweight"
       ],
-      "side": "each-leg",
+      "side": "unilateral",
       "load": "none",
       "emphasis": "plyometric",
       "source": "https://www.instagram.com/reel/DgP0ntiRCP0/",
@@ -118,7 +116,7 @@
       "equipment": [
         "dumbbell"
       ],
-      "side": "each-leg",
+      "side": "unilateral",
       "load": "weight-or-band",
       "emphasis": "standard",
       "source": "https://www.instagram.com/reel/DgP0ntiRCP0/",
@@ -142,7 +140,7 @@
       "equipment": [
         "dumbbell"
       ],
-      "side": "each-arm",
+      "side": "unilateral",
       "load": "weight-or-band",
       "emphasis": "standard",
       "source": "https://www.instagram.com/reel/DgP0ntiRCP0/",
@@ -165,7 +163,7 @@
       "equipment": [
         "plate"
       ],
-      "side": "both",
+      "side": "bilateral",
       "load": "weight-or-band",
       "emphasis": "standard",
       "source": "https://www.instagram.com/reel/DgP0ntiRCP0/",
@@ -189,7 +187,7 @@
       "equipment": [
         "dumbbell"
       ],
-      "side": "each-leg",
+      "side": "unilateral",
       "load": "weight-or-band",
       "emphasis": "standard",
       "source": "https://www.instagram.com/reel/DgP0ntiRCP0/",
@@ -214,7 +212,7 @@
         "dumbbell",
         "bench"
       ],
-      "side": "both",
+      "side": "bilateral",
       "load": "weight-or-band",
       "emphasis": "standard",
       "source": "https://www.instagram.com/reel/DgP0ntiRCP0/",
@@ -239,7 +237,7 @@
         "dumbbell",
         "bench"
       ],
-      "side": "each-arm",
+      "side": "unilateral",
       "load": "weight-or-band",
       "emphasis": "standard",
       "source": "https://www.instagram.com/reel/DgP0ntiRCP0/",
@@ -262,7 +260,7 @@
       "equipment": [
         "cable"
       ],
-      "side": "each-side",
+      "side": "unilateral",
       "load": "weight-or-band",
       "emphasis": "standard",
       "source": "https://www.instagram.com/reel/DgP0ntiRCP0/",
@@ -286,7 +284,7 @@
       "equipment": [
         "cable"
       ],
-      "side": "each-side",
+      "side": "unilateral",
       "load": "weight-or-band",
       "emphasis": "standard",
       "source": "https://www.instagram.com/reel/DgP0ntiRCP0/",

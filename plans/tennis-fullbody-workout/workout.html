@@ -1395,7 +1395,6 @@ function startVideos(){
 /* ---------- Load the plan and the exercise library, build the plan cards, then start ---------- */
 (function(){
   var LIBRARY = '../library/';
-  var PER = { 'each-leg': ['leg','legs'], 'each-arm': ['arm','arms'], 'each-side': ['side','sides'] };
   function el(tag, cls, txt){ var e = document.createElement(tag); if(cls) e.className = cls; if(txt != null) e.textContent = txt; return e; }
   function getJSON(url){
     return fetch(url, { cache: 'no-cache' }).then(function(r){
@@ -1422,14 +1421,14 @@ function startVideos(){
     return box;
   }
   function buildCard(item, ex, num){
-    var per = item.perSide === false ? null : PER[ex.side];
+    var perSide = ex.side === 'unilateral' && item.perSide !== false;
     var card = el('article', 'step');
     card.setAttribute('data-step', '');
     card.setAttribute('data-id', ex.id);
     card.setAttribute('data-sets', item.sets);
     card.setAttribute('data-reps', item.reps);
     if(ex.load !== 'none') card.setAttribute('data-weight-label', 'Total weight (lb)');
-    if(per) card.setAttribute('data-side-note', 'Reps are per ' + per[0] + ' — one set row covers both ' + per[1] + '.');
+    if(perSide) card.setAttribute('data-side-note', 'Reps are per side — one set row covers both sides.');
     var video = el('video');
     video.src = LIBRARY + ex.folder + '/clip.mp4';
     video.poster = LIBRARY + ex.folder + '/poster.jpg';
@@ -1442,7 +1441,7 @@ function startVideos(){
     top.appendChild(el('span', 'num', String(num)));
     var title = top.appendChild(el('div'));
     title.appendChild(el('h3', null, ex.name));
-    title.appendChild(el('div', 'reps', item.reps + ' reps' + (per ? ' per ' + per[0] : '') + ' · ' + item.sets + ' ' + (item.unit || 'sets') + (item.tempo ? ' · Tempo ' + item.tempo : '')));
+    title.appendChild(el('div', 'reps', item.reps + ' reps' + (perSide ? ' per side' : '') + ' · ' + item.sets + ' ' + (item.unit || 'sets') + (item.tempo ? ' · Tempo ' + item.tempo : '')));
     var cue = body.appendChild(el('p', 'cue'));
     cue.appendChild(el('b', null, 'Form cue'));
     cue.appendChild(document.createTextNode(ex.cue));

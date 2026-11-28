@@ -35,7 +35,7 @@ All are required. Lists go in square brackets. Only `body_secondary` may be empt
 | `movement` | squat, hinge, lunge, push, pull, rotation, jump |
 | `body_primary`, `body_secondary` | legs, glutes, chest, back, shoulders, arms, core |
 | `equipment` | barbell, dumbbell, plate, cable, bench, band, bodyweight |
-| `side` | both, each-leg, each-arm, each-side |
+| `side` | unilateral (one side works at a time), bilateral (both together) |
 | `load` | weight-or-band (log a weight or band), none |
 | `emphasis` | standard, concentric, eccentric, isometric, plyometric |
 
@@ -68,8 +68,7 @@ Each plan has a `plans/<plan>/plan.json`:
   `page`, `blocks`.
 - Block: `title`, `subtitle`, `badge`, `exercises`.
 - Exercise: `id`, `sets` (1–8), `reps`. Optional: `unit` ("rounds" instead of
-  "sets"), `note`, `tempo`, `perSide` (`false` hides the per-leg, per-arm or
-  per-side wording).
+  "sets"), `note`, `tempo`, `perSide` (`false` hides the "per side" wording).
 
 A plan decides order, volume, rest, tempo and its own notes. Names, videos,
 posters, cues and instructions always come from the library.

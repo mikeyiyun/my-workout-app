@@ -5,7 +5,7 @@ movement: rotation
 body_primary: [core]
 body_secondary: [shoulders]
 equipment: [plate]
-side: both
+side: bilateral
 load: weight-or-band
 emphasis: standard
 source: https://www.instagram.com/reel/DgP0ntiRCP0/

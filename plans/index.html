@@ -18,8 +18,6 @@
 
   <h2>Exercise library</h2>
   <a class="card link-card" href="catalog.html"><h3>Exercise catalog →</h3><span id="total">All exercises, with videos and filters</span></a>
-  <p class="muted">Browse by movement</p>
-  <div class="chips" id="movements"></div>
 </main>
 <script>
 (function(){
@@ -44,12 +42,6 @@
 
   getJSON('library/catalog.json').then(function(data){
     document.getElementById('total').textContent = data.exercises.length + ' exercises, with videos and filters';
-    data.attributes.movement.forEach(function(movement){
-      var count = data.exercises.filter(function(e){ return e.movement === movement; }).length;
-      if(!count) return;
-      var a = document.getElementById('movements').appendChild(el('a', null, movement + ' (' + count + ')'));
-      a.href = 'catalog.html?movement=' + movement;
-    });
   }).catch(function(){ document.getElementById('total').textContent = 'The exercise count could not be loaded'; });
 })();
 </script>

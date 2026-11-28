@@ -5,7 +5,7 @@ movement: push
 body_primary: [chest]
 body_secondary: [shoulders, arms]
 equipment: [dumbbell, bench]
-side: both
+side: bilateral
 load: weight-or-band
 emphasis: standard
 source: https://www.instagram.com/reel/DgP0ntiRCP0/

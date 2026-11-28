@@ -5,7 +5,7 @@ movement: squat
 body_primary: [legs, glutes]
 body_secondary: [core]
 equipment: [barbell]
-side: both
+side: bilateral
 load: weight-or-band
 emphasis: standard
 source: https://www.instagram.com/reel/DgP0ntiRCP0/
