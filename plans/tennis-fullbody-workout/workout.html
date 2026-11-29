@@ -138,6 +138,8 @@
   .time-note{margin:12px 0 0;color:var(--muted);font-size:.85rem}
   .history-note{margin:12px 0 0;padding:10px 14px;border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:10px;font-weight:600}
   .history-note.problem{border-left-color:var(--problem)}
+  /* A done set's missing reps, weight or band level, pointed out by Finish */
+  .set-row [aria-invalid="true"]{outline:2px solid var(--problem);outline-offset:1px}
   .set-name{display:flex;flex-direction:column;line-height:1.15;min-width:38px}
   .set-clock{font-variant-numeric:tabular-nums;font-weight:700;font-size:.78rem;color:var(--muted)}
   .set-row.timing{border-color:var(--ink);background:var(--surface2)}
@@ -760,7 +762,33 @@ function startApp(plan){
     if(!link || link.target === '_blank' || link.getAttribute('href').charAt(0) === '#') return;
     if(!confirmLeave()) e.preventDefault();
   }, true);
+  /* With the history preview on, a session can't be saved with missing data: Finish asks first for any done set's
+     missing reps, weight or band level, and points to the first one. True if something is missing. */
+  function missingBeforeFinish(){
+    if(endedAt != null || !storage.previewOn()) return false;
+    var missing = SessionRules.missingEntries(snapshot());
+    if(!missing.length) return false;
+    var WHAT = { reps: 'reps', weight: 'weight', band: 'band level' };
+    var fields = missing.map(function(m){
+      var row = steps[m.step].querySelectorAll('.set-row')[m.row];
+      var field = m.field === 'reps' ? row.querySelector('.reps-input')
+        : m.field === 'weight' ? row.querySelector('.set-weight-input') : row.querySelector('[data-sband]');
+      if(field){
+        field.setAttribute('aria-invalid', 'true');
+        field.addEventListener('input', function(){ field.removeAttribute('aria-invalid'); }, { once: true });
+        field.addEventListener('click', function(){ field.removeAttribute('aria-invalid'); }, { once: true });
+      }
+      return { field: field, text: planInfo.exercises[m.step].name + ', set ' + (m.row + 1) + ': ' + WHAT[m.field] };
+    });
+    window.alert('Before finishing, enter what’s missing from these done sets, so the session is saved complete:\n\n'
+      + fields.map(function(f){ return f.text; }).join('\n'));
+    go('workout');
+    var first = fields[0].field;
+    if(first){ first.focus({ preventScroll: true }); first.scrollIntoView({ block: 'center' }); }
+    return true;
+  }
   function confirmFinish(){
+    if(missingBeforeFinish()) return;
     if(window.confirm('Finish the workout and see your summary?')) endWorkout();
   }
   document.getElementById('finishWorkoutBtn').addEventListener('click', confirmFinish);
@@ -1347,7 +1375,7 @@ function startApp(plan){
     go('summary');
     if(keepInHistory) recordSession();
   }
-  workoutEndBtn.addEventListener('click', endWorkout);
+  workoutEndBtn.addEventListener('click', function(){ if(!missingBeforeFinish()) endWorkout(); });
   /* Save the ended session to History. Saving it again never adds a second one. */
   function recordSession(){
     var record = SessionRules.endedSession(snapshot());

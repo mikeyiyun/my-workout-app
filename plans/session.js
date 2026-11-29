@@ -45,13 +45,38 @@
 
   var BANDS =['Light', 'Medium', 'Heavy'];
 
+  function entered(value){ return String(value == null ? '' : value).trim(); }
+  /* Reps as entered: a whole number, 0 or more, or null if it isn't one (blank included) */
+  function wholeReps(value){
+    var text = entered(value);
+    return /^\d+$/.test(text) ? Number(text) : null;
+  }
+  /* A weight as entered: a number of lb, 0 or more, or null if it isn't one (blank included) */
+  function weightLb(value){
+    var text = entered(value);
+    return /^(\d+\.?\d*|\.\d+)$/.test(text) ? Number(text) : null;
+  }
+
   /* Load for one done set, in the weight-or-band mode in effect when it was marked done */
   function setLoad(step, r){
     if(!step.logsLoad) return null;
     if((r.doneMode || step.mode) === 'band') return BANDS.indexOf(r.band) >= 0 ? { type: 'band', level: r.band } : null;
-    var text = String(r.weight == null ? '' : r.weight).trim();
-    var lb = Number(text);
-    return text !== '' && isFinite(lb) && lb >= 0 ? { type: 'weight', lb: lb } : null;
+    var lb = weightLb(r.weight);
+    return lb != null ? { type: 'weight', lb: lb } : null;
+  }
+
+  /* What Finish needs before a session can be saved: each done set's reps, and its weight or band level
+     on an exercise that logs load. Returns [{ step, row, field: 'reps' | 'weight' | 'band' }], empty when nothing is missing. */
+  function missingEntries(active){
+    var missing = [];
+    active.steps.forEach(function(step, i){
+      step.rows.forEach(function(r, j){
+        if(!r.done) return;
+        if(wholeReps(r.reps) == null) missing.push({ step: i, row: j, field: 'reps' });
+        if(step.logsLoad && !setLoad(step, r)) missing.push({ step: i, row: j, field: (r.doneMode || step.mode) === 'band' ? 'band' : 'weight' });
+      });
+    });
+    return missing;
   }
 
   function setRecord(step, r){
@@ -127,20 +152,28 @@
     return found ? found.name : exercise.name;
   }
 
-  /* Whether an exercise in a session record logs load (weight or band), so a missing weight can be added.
-     From the library; when the library isn't loaded or doesn't have it, whether any set has a load. */
+  /* Whether an exercise in a session record logs load (weight or band), from the library.
+     null when the library isn't loaded or doesn't have the exercise: it isn't guessed. */
   function logsLoad(exercise, library){
     var found = inLibrary(exercise, library);
-    if(found) return found.load !== 'none';
-    return exercise.sets.some(function(set){ return set.load != null; });
+    return found ? found.load !== 'none' : null;
   }
+
+  var NO_LIBRARY = 'The exercise library couldn’t be loaded, so this session can’t be corrected now. Try again later.';
+  var ENTER_WEIGHT = 'Enter the weight in lb.';
 
   /* A session record with corrections to its done sets, as entered on the History page.
      edits: [{ exercise: index, set: index, reps: text, weight: text } or { ..., band: level }]; leave out what isn't edited.
      now: ms, the time of the correction. library: library/catalog.json as loaded, or null.
+     A session can't be saved with missing data: every done set of an exercise that logs load needs a weight
+     or band level afterwards, including sets recorded without one. That needs the library, so without it nothing is corrected.
      Returns { ok: true, changed, record } with a new record (the given one isn't changed),
      or { ok: false, problems: [{ exercise, set, field, message }] }. */
   function correct(record, edits, now, library){
+    var unknown = record.exercises.some(function(ex){
+      return logsLoad(ex, library) == null && ex.sets.some(function(set){ return set.done; });
+    });
+    if(unknown) return { ok: false, problems: [{ exercise: null, set: null, field: 'library', message: NO_LIBRARY }] };
     var out = JSON.parse(JSON.stringify(record)), problems = [], changed = false;
     function refuse(edit, field, message){ problems.push({ exercise: edit.exercise, set: edit.set, field: field, message: message }); }
     edits.forEach(function(edit){
@@ -148,25 +181,30 @@
       if(!set || !set.done) return refuse(edit, 'set', 'Only done sets can be corrected.');
       var isBand = !!set.load && set.load.type === 'band';
       if('reps' in edit){
-        var repsText = String(edit.reps == null ? '' : edit.reps).trim();
-        if(!/^\d+$/.test(repsText)) refuse(edit, 'reps', 'Reps must be a whole number, 0 or more.');
-        else if(Number(repsText) !== set.reps){ set.reps = Number(repsText); changed = true; }
+        var reps = wholeReps(edit.reps);
+        if(reps == null) refuse(edit, 'reps', 'Reps must be a whole number, 0 or more.');
+        else if(reps !== set.reps){ set.reps = reps; changed = true; }
       }
       if('weight' in edit){
-        var weightText = String(edit.weight == null ? '' : edit.weight).trim();
+        var lb = weightLb(edit.weight);
         if(isBand) refuse(edit, 'weight', 'A band set can’t be changed to a weight.');
         else if(!logsLoad(exercise, library)) refuse(edit, 'weight', 'This exercise logs no weight.');
-        else if(weightText !== '' && !/^(\d+\.?\d*|\.\d+)$/.test(weightText)) refuse(edit, 'weight', 'Weight must be blank, or a number of lb, 0 or more.');
-        else {
-          var load = weightText === '' ? null : { type: 'weight', lb: Number(weightText) };
-          if(JSON.stringify(load) !== JSON.stringify(set.load)){ set.load = load; changed = true; }
-        }
+        else if(entered(edit.weight) === '') refuse(edit, 'weight', ENTER_WEIGHT);
+        else if(lb == null) refuse(edit, 'weight', 'Weight must be a number of lb, 0 or more.');
+        else if(!set.load || set.load.lb !== lb){ set.load = { type: 'weight', lb: lb }; changed = true; }
       }
       if('band' in edit){
         if(!isBand) refuse(edit, 'band', 'Only a band set can have a band level.');
         else if(BANDS.indexOf(edit.band) < 0) refuse(edit, 'band', 'Band level must be Light, Medium or Heavy.');
         else if(edit.band !== set.load.level){ set.load = { type: 'band', level: edit.band }; changed = true; }
       }
+    });
+    out.exercises.forEach(function(ex, i){
+      if(!logsLoad(ex, library)) return;
+      ex.sets.forEach(function(set, j){
+        var reported = problems.some(function(p){ return p.exercise === i && p.set === j && p.field === 'weight'; });
+        if(set.done && !set.load && !reported) refuse({ exercise: i, set: j }, 'weight', ENTER_WEIGHT);
+      });
     });
     if(problems.length) return { ok: false, problems: problems };
     if(changed) out.updatedAt = new Date(now).toISOString();
@@ -210,5 +248,5 @@
   }
 
   return { status: status, newId: newId, start: start, buildRecord: buildRecord, endedSession: endedSession, upgrade: upgrade,
-    setCounts: setCounts, exerciseName: exerciseName, logsLoad: logsLoad, correct: correct, BANDS: BANDS.slice() };
+    setCounts: setCounts, exerciseName: exerciseName, logsLoad: logsLoad, correct: correct, missingEntries: missingEntries, BANDS: BANDS.slice() };
 });

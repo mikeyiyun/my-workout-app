@@ -118,9 +118,10 @@
     [['Start', timeOf(s.startedAt, s.timeZone)], ['End', timeOf(s.endedAt, s.timeZone)], ['Sets', countsText(s)],
      ['Training', fmtDur(s.trainingMs)], ['Warm-up', fmtDur(s.warmupMs)], ['Cool-down', fmtDur(s.cooldownMs)]
     ].forEach(function(f){ var pair = facts.appendChild(el('div')); pair.appendChild(el('dt', null, f[0])); pair.appendChild(el('dd', null, f[1])); });
-    if(hasDone && !editing) head.appendChild(button('pill-btn', 'Correct sets', function(){ renderDetails(s, library, true); focusFirstInput(); }));
-    if(editing) head.appendChild(el('p', 'muted', 'Correct the reps and load of done sets. Times, dates and which sets were done can’t be changed.'));
-    if(!library) holder.appendChild(el('p', 'notice', 'The exercise library couldn’t be loaded, so exercises are shown with the names saved in this session.'));
+    /* Without the library, whether an exercise takes a weight isn't known, so nothing can be corrected */
+    if(hasDone && library && !editing) head.appendChild(button('pill-btn', 'Correct sets', function(){ renderDetails(s, library, true); focusFirstInput(); }));
+    if(editing) head.appendChild(el('p', 'muted', 'Correct the reps and load of done sets. Every done set needs its reps, and its weight or band level where the exercise takes one. Times, dates and which sets were done can’t be changed.'));
+    if(!library) holder.appendChild(el('p', 'notice', 'The exercise library couldn’t be loaded, so exercises are shown with the names saved in this session' + (hasDone ? ', and the session can’t be corrected until it loads.' : '.')));
     var inputs = []; /* { exercise, set, field, input, where } for each correctable value; where names the set in messages */
     s.exercises.forEach(function(ex, exIndex){
       var name = SessionRules.exerciseName(ex, library), logsLoad = SessionRules.logsLoad(ex, library);
