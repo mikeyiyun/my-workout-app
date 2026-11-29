@@ -7,6 +7,8 @@
   else root.WorkoutStorage = factory();
 })(typeof self !== 'undefined' ? self : this, function(){
   function activeSessionKey(planId){ return 'workout:' + planId + ':v1'; }
+  /* The plan ID in an active session's key, or null if the key is something else */
+  function activeSessionPlanId(key){ var match = /^workout:(.+):v1$/.exec(key || ''); return match ? match[1] : null; }
   var PREVIEW_KEY = 'workout:preview';
 
   /* options.local: localStorage or a stand-in with getItem, setItem and removeItem; null if unavailable.
@@ -22,6 +24,18 @@
     function loadActiveSession(planId){
       try{ return JSON.parse(local.getItem(activeSessionKey(planId))); }
       catch(e){ return null; }
+    }
+
+    /* The plan IDs with an active session stored, in no order; none if storage is blocked */
+    function activeSessionPlanIds(){
+      var ids = [];
+      try{
+        for(var i = 0; i < local.length; i++){
+          var id = activeSessionPlanId(local.key(i));
+          if(id != null) ids.push(id);
+        }
+      }catch(e){ return []; }
+      return ids;
     }
 
     /* History preview switch: off unless turned on */
@@ -45,7 +59,7 @@
     sessions.remove = function(id, now){
       return removeSession(id, now).then(function(result){ if(result.ok) drafts.clear(id); return result; });
     };
-    return { saveActiveSession: saveActiveSession, loadActiveSession: loadActiveSession, previewOn: previewOn, setPreview: setPreview,
+    return { saveActiveSession: saveActiveSession, loadActiveSession: loadActiveSession, activeSessionPlanIds: activeSessionPlanIds, previewOn: previewOn, setPreview: setPreview,
       sessions: sessions, correctionDrafts: drafts };
   }
 

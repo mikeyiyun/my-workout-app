@@ -15,6 +15,7 @@
   <a href="./" id="back">← All plans and exercises</a>
   <h1 id="title" tabindex="-1">History</h1>
   <p class="notice problem" data-history-problem role="alert" hidden></p>
+  <p class="notice" data-timeout-note role="status" hidden></p>
   <div id="history" aria-live="polite"><p class="muted">Loading…</p></div>
   <template id="emptyState">
     <section class="card empty-state">
@@ -564,7 +565,8 @@
 /* A workout in progress: offer the way straight back to it (the home screen app has no Back button) */
 (function(){
   var storage = WorkoutStorage.browser();
-  fetch('plans.json', { cache: 'no-cache' }).then(function(r){
+  /* After timed-out workouts are ended, so there's no way back to one */
+  pagePreview.timeoutsChecked.then(function(){ return fetch('plans.json', { cache: 'no-cache' }); }).then(function(r){
     if(!r.ok) throw new Error('plans.json returned ' + r.status);
     return r.json();
   }).then(function(data){

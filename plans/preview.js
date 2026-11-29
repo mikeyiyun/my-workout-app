@@ -8,9 +8,10 @@
   var TAPS = 7, TAP_GAP_MS = 2000; /* seven taps, each within 2 seconds of the last */
 
   /* options.storage: a storage component (storage.js).
-     options.persist: asks for persistent storage (navigator.storage.persist); null if the browser has none. */
+     options.persist: asks for persistent storage (navigator.storage.persist); null if the browser has none.
+     options.rules: the session rules (session.js), for ending timed-out workouts; without them none are ended. */
   function create(options){
-    var storage = options.storage;
+    var storage = options.storage, rules = options.rules || null;
 
     function set(on){
       var result = storage.setPreview(on);
@@ -64,27 +65,109 @@
       });
     }
 
-    return { isOn: storage.previewOn, applyAddress: applyAddress, tap: tap, saveUnsavedSessions: saveUnsavedSessions };
+    /* With the preview on, ends an active session that has timed out (session.js): saves its record, if it has
+       a complete set, then clears the workout so the next one starts fresh. active: as stored, or as the workout page
+       has it. now: ms. Resolves { ended, message }: ended is false when it hasn't timed out, or when its record could be
+       neither saved nor kept on the device (then the workout is left as it is, so nothing is lost).
+       A different workout stored since (another ID) is never cleared. */
+    var LEFT = 'A workout left for 6 hours without activity ended by itself';
+    function endTimedOut(planId, active, now){
+      if(!rules || !storage.previewOn() || !rules.timedOut(active, now)) return Promise.resolve({ ended: false, message: '' });
+      var record = rules.timedOutRecord(active);
+      var saving = record ? storage.sessions.save(record) : Promise.resolve(null);
+      return saving.then(function(result){
+        if(result && !result.ok && !result.stored && !result.unavailable){
+          return { ended: false, message: LEFT + ', but it couldn’t be saved to History or kept on this device, so it has been left as it is.' };
+        }
+        var current = storage.loadActiveSession(planId);
+        if(!(current && current.id && current.id !== active.id)) storage.saveActiveSession(planId, rules.cleared(active, now));
+        return { ended: true, message: !result ? LEFT + '. No set was done with its reps and weight or band level, so nothing was saved to History.'
+          : result.ok ? LEFT + ', and was saved to History.'
+          : result.unavailable ? LEFT + '. History can’t be saved on this device, so it isn’t in History.'
+          : LEFT + '. It couldn’t be saved to History yet. It’s stored on this device, and saving will be tried again next time you open the app.' };
+      });
+    }
+    /* Ends every stored active session that has timed out. Resolves { ended: how many, message }. */
+    function endTimedOutSessions(now){
+      var ended = 0, messages = [];
+      return storage.activeSessionPlanIds().reduce(function(done, planId){
+        return done.then(function(){
+          var active = storage.loadActiveSession(planId);
+          if(!active) return;
+          return endTimedOut(planId, active, now).then(function(result){
+            if(result.ended) ended++;
+            if(result.message && messages.indexOf(result.message) < 0) messages.push(result.message);
+          });
+        });
+      }, Promise.resolve()).then(function(){ return { ended: ended, message: messages.join(' ') }; });
+    }
+
+    /* For checking the timeout by hand: ?age=7 makes every stored active session look 7 hours older, by moving
+       its real times back (start, saves, last action, completions). Only when served from this computer (hostname),
+       never on the published site or another device. Returns how many workouts were changed. */
+    var LOCAL_HOSTS = ['localhost', '127.0.0.1', '[::1]', '::1'];
+    function ageActiveSessions(search, hostname){
+      var match = /[?&]age=(\d+(?:\.\d+)?)(?:[&#]|$)/.exec(search || '');
+      if(!match || LOCAL_HOSTS.indexOf(hostname) < 0) return 0;
+      var by = Number(match[1]) * 60 * 60 * 1000, changed = 0;
+      function back(obj, key){ if(obj && typeof obj[key] === 'number') obj[key] -= by; }
+      storage.activeSessionPlanIds().forEach(function(planId){
+        var active = storage.loadActiveSession(planId);
+        var state = active && active.clock && active.clock.state;
+        if(state !== 'running' && state !== 'paused') return;
+        ['savedAt', 'lastActionAt', 'startedAt'].forEach(function(key){ back(active, key); });
+        (active.phases || []).forEach(function(ph){ back(ph && ph.doneAt, 'at'); });
+        (active.steps || []).forEach(function(step){
+          ((step && step.rows) || []).forEach(function(r){ back(r && r.doneAt, 'at'); });
+        });
+        if(storage.saveActiveSession(planId, active).ok) changed++;
+      });
+      return changed;
+    }
+
+    return { isOn: storage.previewOn, applyAddress: applyAddress, tap: tap, saveUnsavedSessions: saveUnsavedSessions,
+      endTimedOut: endTimedOut, endTimedOutSessions: endTimedOutSessions, ageActiveSessions: ageActiveSessions };
   }
 
-  /* Every app page calls this once, after storage.js has loaded and after its History links and problem note.
+  /* Every app page calls this once, after storage.js and session.js have loaded and after its History links and notes.
      It applies ?preview=… from the address, shows the links marked data-history-link when the preview is on,
-     and tries again to save unsaved sessions. */
-  function page(){
+     ends timed-out workouts, and tries again to save unsaved sessions.
+     options.timeouts: false on a workout page, which ends its own timed-out workout (it can upgrade older saves). */
+  function page(options){
     var persist = null;
     try{
       if(navigator.storage && navigator.storage.persist) persist = function(){ return navigator.storage.persist(); };
     }catch(e){}
-    var preview = create({ storage: WorkoutStorage.browser(), persist: persist });
+    var preview = create({ storage: WorkoutStorage.browser(), persist: persist,
+      rules: typeof SessionRules !== 'undefined' ? SessionRules : null });
     preview.applyAddress(location.search);
+    /* ?age=… (on this computer only) is applied once: taken out of the address, so reloading doesn't age it again */
+    if(preview.ageActiveSessions(location.search, location.hostname)){
+      var rest = location.search.replace(/([?&])age=[^&#]*&?/, '$1').replace(/[?&]$/, '');
+      history.replaceState(history.state, '', location.pathname + rest + location.hash);
+    }
     preview.showLinks = function(){
       var on = preview.isOn();
       Array.prototype.forEach.call(document.querySelectorAll('[data-history-link]'), function(link){ link.hidden = !on; });
     };
     preview.showLinks();
+    /* Timed-out workouts are ended when the page opens and whenever it is shown again, and said so in [data-timeout-note].
+       timeoutsChecked resolves once the first check is over, so the page shows what's left. */
+    function endTimedOut(){
+      return preview.endTimedOutSessions(Date.now()).then(function(result){
+        if(!result.message) return;
+        Array.prototype.forEach.call(document.querySelectorAll('[data-timeout-note]'), function(note){
+          note.textContent = result.message;
+          note.hidden = false;
+        });
+      });
+    }
+    var checkTimeouts = !options || options.timeouts !== false;
+    preview.timeoutsChecked = checkTimeouts ? endTimedOut() : Promise.resolve();
+    if(checkTimeouts) document.addEventListener('visibilitychange', function(){ if(document.visibilityState === 'visible') endTimedOut(); });
     /* Sessions left unsaved by a failed save are tried again on every open; problems show in [data-history-problem].
        unsavedRetried resolves once that try is over, so the History list can include what it saved. */
-    preview.unsavedRetried = preview.saveUnsavedSessions().then(function(result){
+    preview.unsavedRetried = preview.timeoutsChecked.then(preview.saveUnsavedSessions).then(function(result){
       Array.prototype.forEach.call(document.querySelectorAll('[data-history-problem]'), function(note){
         note.textContent = result.message;
         note.hidden = !result.message;

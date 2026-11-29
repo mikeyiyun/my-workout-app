@@ -202,7 +202,7 @@ test('an active session saved before this change gets an ID and plan information
   const upgraded = SessionRules.upgrade(OLD_SAVE, PLAN, 'America/New_York', CRYPTO);
 
   assert.deepEqual(OLD_SAVE, before, 'the saved data itself is left alone');
-  const { id, planId, planTitle, startedAt, timeZone, localDate, steps, ...rest } = upgraded;
+  const { id, planId, planTitle, startedAt, timeZone, localDate, steps, lastActionAt, ...rest } = upgraded;
   const { steps: oldSteps, ...oldRest } = before;
   assert.deepEqual(rest, oldRest);
   assert.match(id, UUID);
@@ -515,4 +515,160 @@ test('without the library no set can be newly marked done, even when no set was 
   session.exercises.push({ exerciseId: 'EX-0009', name: 'Cable Chop', target: { sets: 1, reps: 6 }, sets: [{ done: false, reps: null, load: null, durationMs: null }] });
 
   assert.equal(SessionRules.correct(session, [{ exercise: 2, set: 0, done: true, reps: '6', time: '0:30' }], CORRECTED_AT, LIBRARY).problems[0].field, 'library');
+});
+
+/* Timeout: an active session left 6 hours without a workout action ends by itself */
+
+const HOUR = 60 * 60 * 1000;
+const LAST_ACTION = Date.UTC(2026, 10, 28, 19, 0);
+
+/* An active session left paused or running, as workout.html saves it, its last workout action at LAST_ACTION.
+   Each done set's completion: the workout clock and the real time when it was marked done. */
+function leftActive(overrides) {
+  const active = finishedActive({
+    savedAt: LAST_ACTION + 60000,
+    lastActionAt: LAST_ACTION,
+    endedAt: undefined,
+    keepInHistory: undefined,
+    clock: { state: 'paused', elapsed: 3300000, ended: false },
+    ...overrides,
+  });
+  delete active.endedAt; delete active.keepInHistory;
+  return active;
+}
+
+test('a workout times out once 6 hours have passed since its last workout action, and not before', () => {
+  assert.equal(SessionRules.timedOut(leftActive(), LAST_ACTION + 6 * HOUR - 1), false);
+  assert.equal(SessionRules.timedOut(leftActive(), LAST_ACTION + 6 * HOUR), true);
+  assert.equal(SessionRules.timedOut(leftActive({ clock: { state: 'running', elapsed: 3300000, ended: false } }), LAST_ACTION + 7 * HOUR), true);
+});
+
+test('an active session saved before lastActionAt was kept times out from the time it was saved', () => {
+  const old = leftActive(); /* as the version before this one saved it */
+  delete old.lastActionAt;
+
+  assert.equal(SessionRules.timedOut(old, old.savedAt + 6 * HOUR - 1), false);
+  assert.equal(SessionRules.timedOut(old, old.savedAt + 6 * HOUR), true);
+});
+
+test('upgrading uses the saved time once as the last workout action, so later saves keep it', () => {
+  const upgraded = SessionRules.upgrade(OLD_SAVE, PLAN, 'America/New_York', CRYPTO);
+
+  assert.equal(upgraded.lastActionAt, OLD_SAVE.savedAt);
+  const resaved = { ...upgraded, savedAt: OLD_SAVE.savedAt + 5 * HOUR };
+  assert.equal(SessionRules.timedOut(resaved, OLD_SAVE.savedAt + 6 * HOUR), true);
+});
+
+test('a workout not started, or finished, never times out', () => {
+  assert.equal(SessionRules.timedOut(leftActive({ clock: { state: 'idle', elapsed: 0, ended: false } }), LAST_ACTION + 9 * HOUR), false);
+  assert.equal(SessionRules.timedOut(finishedActive(), ENDED + 9 * HOUR), false);
+});
+
+const MIN = 60 * 1000;
+const NOT_DONE = { done: false, reps: null, load: null, durationMs: null };
+
+/* Left with three complete sets, two done sets missing their weight, and the warm-up done */
+function leftWithCompletions() {
+  const active = leftActive();
+  active.phases[0].doneAt = { clock: 360000, at: LAST_ACTION - 50 * MIN };
+  active.phases[1] = { elapsed: 0, on: false, done: false, shelved: false };
+  const [squat, bound, chop] = active.steps;
+  squat.rows[0].doneAt = { clock: 600000, at: LAST_ACTION - 40 * MIN };
+  squat.rows[1].doneAt = { clock: 2700000, at: LAST_ACTION - 5 * MIN }; /* blank weight */
+  squat.rows[2].doneAt = { clock: 2800000, at: LAST_ACTION - 3 * MIN }; /* invalid weight */
+  bound.rows[0].doneAt = { clock: 1500000, at: LAST_ACTION - 25 * MIN };
+  chop.rows[0].doneAt = { clock: 2400000, at: LAST_ACTION - 10 * MIN };
+  return active;
+}
+
+test('a timed-out workout is saved with only its complete sets, ending at the last completion that counts', () => {
+  const record = SessionRules.timedOutRecord(leftWithCompletions());
+
+  assert.equal(record.endedBy, 'timeout');
+  assert.equal(record.status, 'abandoned'); /* 3 complete of 10 */
+  assert.equal(record.trainingMs, 2400000);
+  assert.equal(record.endedAt, new Date(LAST_ACTION - 10 * MIN).toISOString());
+  assert.equal(record.updatedAt, record.endedAt);
+  assert.equal(record.warmupMs, 360000);
+  assert.deepEqual(record.exercises.map((ex) => ex.sets), [
+    [{ done: true, reps: 6, load: { type: 'weight', lb: 135 }, durationMs: 42000 }, NOT_DONE, NOT_DONE, NOT_DONE],
+    [{ done: true, reps: 6, load: null, durationMs: 30000 }, NOT_DONE, NOT_DONE, NOT_DONE, NOT_DONE],
+    [{ done: true, reps: 10, load: { type: 'band', level: 'Heavy' }, durationMs: 35000 }],
+  ]);
+});
+
+test('training time after undoing a set, or resetting the warm-up, is the latest completion still applying', () => {
+  const undone = leftWithCompletions();
+  undone.steps[2].rows[0] = { ...undone.steps[2].rows[0], done: false, doneMode: null, dur: null, doneAt: null };
+  let record = SessionRules.timedOutRecord(undone);
+  assert.equal(record.trainingMs, 1500000);
+  assert.equal(record.endedAt, new Date(LAST_ACTION - 25 * MIN).toISOString());
+
+  const warmupLast = leftWithCompletions();
+  warmupLast.phases[0].doneAt = { clock: 3000000, at: LAST_ACTION - 2 * MIN }; /* marked done again, later */
+  assert.equal(SessionRules.timedOutRecord(warmupLast).trainingMs, 3000000);
+  warmupLast.phases[0] = { elapsed: 0, on: false, done: false, shelved: false }; /* then reset */
+  assert.equal(SessionRules.timedOutRecord(warmupLast).trainingMs, 2400000);
+});
+
+test('a timed-out workout with at least 75% of its sets complete is completed', () => {
+  const active = leftWithCompletions();
+  active.steps[0].rows = active.steps[0].rows.slice(0, 1);
+  active.steps[1].rows = active.steps[1].rows.slice(0, 1); /* 3 complete of 3 */
+
+  assert.equal(SessionRules.timedOutRecord(active).status, 'completed');
+});
+
+test('a timed-out workout with no complete set gives no session record, even with the warm-up done', () => {
+  const active = leftWithCompletions();
+  active.steps[0].rows[0].weight = '';
+  active.steps[1].rows[0].reps = '';
+  active.steps[2].rows[0].band = '';
+
+  assert.equal(SessionRules.timedOutRecord(active), null);
+});
+
+test('an old save that has timed out uses its saved clock, at most 6 hours, and its saved time', () => {
+  const old = SessionRules.upgrade(OLD_SAVE, PLAN, 'America/New_York', CRYPTO); /* one complete set, no completion times */
+  let record = SessionRules.timedOutRecord(old);
+  assert.equal(record.trainingMs, 1830000);
+  assert.equal(record.endedAt, new Date(OLD_SAVE.savedAt).toISOString());
+  assert.equal(record.endedBy, 'timeout');
+
+  const long = SessionRules.upgrade({ ...OLD_SAVE, clock: { state: 'running', elapsed: 9 * HOUR, ended: false } }, PLAN, 'America/New_York', CRYPTO);
+  assert.equal(SessionRules.timedOutRecord(long).trainingMs, 6 * HOUR);
+});
+
+test('a timed-out workout is cleared to a fresh one that keeps the plan settings, as Reset does', () => {
+  const left = leftWithCompletions();
+
+  const fresh = SessionRules.cleared(left, LAST_ACTION + 7 * HOUR);
+
+  const blank = (reps, weight, band) => row({ reps, weight, band });
+  assert.deepEqual(fresh, {
+    savedAt: LAST_ACTION + 7 * HOUR,
+    planId: 'tennis-fullbody',
+    planTitle: 'Pro Tennis Gym Workout',
+    clock: { state: 'idle', elapsed: 0, ended: false },
+    rest: 60,
+    phases: [
+      { elapsed: 0, on: false, done: false, shelved: false },
+      { elapsed: 0, on: false, done: false, shelved: false },
+    ],
+    steps: [
+      { ...left.steps[0], mode: 'weight', rows: [1, 2, 3, 4].map(() => blank('6', '135', 'Medium')) },
+      { ...left.steps[1], mode: 'weight', rows: [1, 2, 3, 4, 5].map(() => blank('6', '', 'Medium')) },
+      { ...left.steps[2], mode: 'band', rows: [blank('10', '', 'Heavy')] },
+    ],
+  });
+  assert.equal(SessionRules.timedOut(fresh, LAST_ACTION + 99 * HOUR), false);
+});
+
+test('a save without its session ID or exercise details waits for its workout page to upgrade it before timing out', () => {
+  const late = OLD_SAVE.savedAt + 9 * HOUR;
+  assert.equal(SessionRules.timedOut({ ...structuredClone(OLD_SAVE), clock: { state: 'paused', elapsed: 1, ended: false } }, late), false,
+    'no ID, and its exercises have no names or targets');
+  const noId = leftActive(); delete noId.id;
+  assert.equal(SessionRules.timedOut(noId, LAST_ACTION + 9 * HOUR), false);
+  assert.equal(SessionRules.timedOut(SessionRules.upgrade(OLD_SAVE, PLAN, 'America/New_York', CRYPTO), late), true);
 });

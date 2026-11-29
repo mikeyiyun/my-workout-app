@@ -14,6 +14,7 @@
   <h1 id="heading">Workout Planner</h1>
   <p class="notice" id="previewMsg" role="status"></p>
   <p class="notice problem" data-history-problem role="alert" hidden></p>
+  <p class="notice" data-timeout-note role="status" hidden></p>
 
   <h2>Workout plans</h2>
   <div id="plans"><p class="muted" role="status">Loading…</p></div>
@@ -27,6 +28,7 @@
   <a class="card link-card" href="catalog.html"><h3>Exercise catalog →</h3><span id="total">All exercises, with videos and filters</span></a>
 </main>
 <script src="storage.js"></script>
+<script src="session.js"></script>
 <script src="preview.js"></script>
 <script>
 (function(){

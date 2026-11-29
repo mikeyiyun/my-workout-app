@@ -84,3 +84,14 @@ python3 -m http.server 8000 --directory plans
 
 Then open <http://localhost:8000/>. `plans/library` is a link to `../library`;
 keep it, because it is how the site publishes this folder.
+
+### Checking the workout timeout by hand
+
+With the history preview on, a workout left 6 hours without a workout action
+ends by itself. To check it without waiting, start a workout, mark a set done
+with its reps (and weight), then open any page with `?age=7` added, such as
+<http://localhost:8000/history.html?age=7>. Every workout in progress on this
+browser (each active session) then looks 7 hours older: History saves it once and the next workout
+starts fresh. `age` works only at `localhost` or `127.0.0.1`, never on the
+published site or from another device, and it is taken out of the address so
+reloading doesn't age the workout again.

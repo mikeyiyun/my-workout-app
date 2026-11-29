@@ -247,7 +247,13 @@
     return { ok: true, changed: changed, record: changed ? out : record };
   }
 
-  function copy(obj){ var out = {}; for(var k in obj) if(Object.prototype.hasOwnProperty.call(obj, k)) out[k] = obj[k]; return out; }
+  /* A shallow copy, with changes (optional) applied */
+  function copy(obj, changes){
+    var out = {}, k;
+    for(k in obj) if(Object.prototype.hasOwnProperty.call(obj, k)) out[k] = obj[k];
+    for(k in changes || {}) out[k] = changes[k];
+    return out;
+  }
 
   /* An active session saved by an older version, with what this version keeps added and nothing taken away.
      The saved object itself isn't changed.
@@ -275,6 +281,8 @@
       return step;
     });
     var state = out.clock && out.clock.state;
+    /* Saved before workout actions were timed: the time it was saved stands in, once, for the last one */
+    if(typeof out.lastActionAt !== 'number' && (state === 'running' || state === 'paused')) out.lastActionAt = Number(out.savedAt) || 0;
     if(!out.id && (state === 'running' || state === 'paused' || state === 'finished')){
       var savedAt = Number(out.savedAt) || 0;
       var began = start(Math.max(0, savedAt - ms(out.clock.elapsed)), timeZone, crypto);
@@ -283,6 +291,88 @@
     return out;
   }
 
-  return { status: status, newId: newId, start: start, buildRecord: buildRecord, endedSession: endedSession, upgrade: upgrade,
+  /* ---------- Timeout: with the history preview on, an active session left 6 hours without a workout action ends ---------- */
+  var TIMEOUT_MS = 6 * 60 * 60 * 1000;
+
+  /* The last workout action: lastActionAt, or for a save from before it was kept, the time it was saved */
+  function lastAction(active){
+    return typeof active.lastActionAt === 'number' ? active.lastActionAt : Number(active.savedAt) || 0;
+  }
+
+  /* Whether an active session (as stored) has timed out at now (ms): started, not finished,
+     and 6 hours or more since its last workout action.
+     Only a session that holds what its record needs (its ID, plan, and each exercise's ID, name, target and
+     whether it logs load) can time out from stored data; an older one waits for its workout page to upgrade it. */
+  function timedOut(active, now){
+    var state = active && active.clock && active.clock.state;
+    if(state !== 'running' && state !== 'paused') return false;
+    if(!selfContained(active)) return false;
+    return now - lastAction(active) >= TIMEOUT_MS;
+  }
+  function selfContained(active){
+    return !!active.id && typeof active.startedAt === 'number' && active.planId != null && Array.isArray(active.steps)
+      && active.steps.every(function(step){
+        return step && step.id != null && step.name != null && step.target && typeof step.logsLoad === 'boolean' && Array.isArray(step.rows);
+      });
+  }
+
+  /* A done set a timed-out session can keep: it can't ask for what's missing, so a set counts only with its reps,
+     and its weight or band level on an exercise that logs load */
+  function complete(step, r){
+    return !!r.done && wholeReps(r.reps) != null && (!step.logsLoad || !!setLoad(step, r));
+  }
+  function completion(item){
+    var d = item && item.doneAt;
+    return d && typeof d.clock === 'number' && typeof d.at === 'number' ? d : null;
+  }
+
+  /* The session record for an active session that has timed out, or null if no set is complete.
+     Other done sets are saved as not done, and their completion doesn't count.
+     trainingMs and endedAt come from the latest completion that still applies (a complete set, or the warm-up or
+     cool-down marked done): its workout clock and its real time. Undoing or resetting an item removes its doneAt. */
+  function timedOutRecord(active){
+    var kept = copy(active), latest = null, anyComplete = false;
+    function consider(d){ if(d && (!latest || d.at > latest.at)) latest = d; }
+    kept.steps = active.steps.map(function(step){
+      var out = copy(step);
+      out.rows = step.rows.map(function(r){
+        if(!complete(step, r)) return r.done ? copy(r, { done: false }) : r;
+        anyComplete = true;
+        consider(completion(r));
+        return r;
+      });
+      return out;
+    });
+    if(!anyComplete) return null;
+    (active.phases || []).forEach(function(ph){ if(ph && ph.done) consider(completion(ph)); });
+    /* Saved before completions were timed: its saved clock, at most 6 hours, and the time it was saved */
+    if(!latest) latest = { clock: Math.min(ms(active.clock && active.clock.elapsed), TIMEOUT_MS), at: lastAction(active) };
+    var record = buildRecord(kept, 'timeout', latest.at);
+    if(record) record.trainingMs = ms(latest.clock);
+    return record;
+  }
+
+  /* The active session to keep once a timed-out one has ended: not started, so the next workout starts fresh,
+     with what Reset keeps: each exercise's plan settings, its number of sets, and the rest time. now: ms. */
+  function cleared(active, now){
+    function phase(){ return { elapsed: 0, on: false, done: false, shelved: false }; }
+    return {
+      savedAt: now,
+      planId: active.planId,
+      planTitle: active.planTitle,
+      clock: { state: 'idle', elapsed: 0, ended: false },
+      rest: active.rest,
+      phases: [phase(), phase()],
+      steps: active.steps.map(function(step){
+        var p = step.plan || {};
+        return copy(step, { mode: p.mode, rows: step.rows.map(function(){
+          return { reps: String(p.reps), weight: p.weight == null ? '' : String(p.weight), band: p.band || 'Medium',
+            weightTouched: false, bandTouched: false, repsTouched: false, done: false, doneMode: null, start: null, dur: null };
+        }) });
+      })
+    };
+  }
+
+  return { status: status, newId: newId, timedOut: timedOut, timedOutRecord: timedOutRecord, cleared: cleared, start: start, buildRecord: buildRecord, endedSession: endedSession, upgrade: upgrade,
     setCounts: setCounts, exerciseName: exerciseName, logsLoad: logsLoad, correct: correct, missingEntries: missingEntries, BANDS: BANDS.slice() };
 });

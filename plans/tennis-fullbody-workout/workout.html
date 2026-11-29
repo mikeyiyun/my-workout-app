@@ -421,7 +421,7 @@
 <script src="../storage.js"></script>
 <script src="../session.js"></script>
 <script src="../preview.js"></script>
-<script>WorkoutPreview.page();</script>
+<script>var pagePreview = WorkoutPreview.page({ timeouts: false }); /* this page ends its own timed-out workout */</script>
 <script>
 function startApp(plan){
   /* Plan cards are built by renderPlan; a matching logging card is built for the Workout page.
@@ -473,6 +473,13 @@ function startApp(plan){
   /* The session being recorded: its ID, start time, time zone and date (session.js), set by Start Workout.
      endedAt and keepInHistory are set by Finish; historySave is what saving it to History last reported. */
   var session = null, endedAt = null, keepInHistory = false, historySave = null;
+  /* The time of the last workout action (ms), for the 6-hour timeout. Only the taps and edits that call noteAction count:
+     opening, hiding, scrolling, moving between pages, videos and timers running by themselves don't. */
+  var lastActionAt = null;
+  function noteAction(){ if(session && endedAt == null) lastActionAt = Date.now(); }
+  /* When a set, warm-up or cool-down was completed: the workout clock and the real time, so a timed-out session
+     can tell its training time and end. Undoing or resetting it removes it. */
+  function completionStamp(){ return { clock: clockElapsedMs(), at: Date.now() }; }
   function deviceTimeZone(){
     try{ return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'; }catch(e){ return 'UTC'; }
   }
@@ -508,7 +515,7 @@ function startApp(plan){
      "on" means it is not paused; it only accumulates while the workout itself is running. */
   var phases = ['warmup','cooldown'].map(function(key){
     var box = document.querySelector('[data-phase="' + key + '"]');
-    return { key: key, on: false, done: false, shelved: false, accum: 0, since: 0, box: box,
+    return { key: key, on: false, done: false, shelved: false, accum: 0, since: 0, doneAt: null, box: box,
       display: box.querySelector('.clock-display'),
       toggle: box.querySelector('[data-act="toggle"]'),
       finish: box.querySelector('[data-act="done"]'),
@@ -599,7 +606,7 @@ function startApp(plan){
     renderPhases();
   }
   function stopPhase(ph){ ph.on = false; syncPhases(); }
-  function clearPhase(ph){ ph.on = false; ph.done = false; ph.shelved = false; ph.accum = 0; ph.since = 0; }
+  function clearPhase(ph){ ph.on = false; ph.done = false; ph.shelved = false; ph.accum = 0; ph.since = 0; ph.doneAt = null; }
   function clearPhases(){ phases.forEach(clearPhase); renderPhases(); }
   function runPhase(ph){
     phases.forEach(function(other){ if(other !== ph) stopPhase(other); });
@@ -610,7 +617,7 @@ function startApp(plan){
     if(workoutState !== 'running' || ph.done) return;
     if(ph.on) stopPhase(ph); else runPhase(ph);
   }
-  function completePhase(ph){ ph.done = true; stopPhase(ph); }
+  function completePhase(ph){ if(!ph.done) ph.doneAt = completionStamp(); ph.done = true; stopPhase(ph); }
   /* The user tapped Done on a warm-up or cool-down. After the warm-up, rest starts like it does between sets
      (not when another timer is still in play). */
   function tapPhaseDone(ph){
@@ -619,25 +626,25 @@ function startApp(plan){
     if(ph.key === 'warmup' && !allSetsDone && !timingRow() && !currentPhase()) startRestTimer();
   }
   document.getElementById('dockSetDone').addEventListener('click', function(){ var r = timingRow(); if(r) r.querySelector('.set-done-btn').click(); });
-  document.getElementById('dockPhaseToggle').addEventListener('click', function(){ var c = currentPhase(); if(c) togglePhase(c); });
-  document.getElementById('dockPhaseDone').addEventListener('click', function(){ var c = currentPhase(); if(c) tapPhaseDone(c); });
+  document.getElementById('dockPhaseToggle').addEventListener('click', function(){ var c = currentPhase(); if(c){ noteAction(); togglePhase(c); } });
+  document.getElementById('dockPhaseDone').addEventListener('click', function(){ var c = currentPhase(); if(c){ noteAction(); tapPhaseDone(c); } });
   /* Called when the "every set ticked" state changes during a workout */
   function onSetsComplete(complete){
     var warm = phases[0], cool = phases[1];
     if(complete){
       if(cool.done) return;
-      if(isStarted(warm)) warm.done = true;
+      if(isStarted(warm) && !warm.done){ warm.done = true; warm.doneAt = completionStamp(); }
       runPhase(cool); /* if the workout is paused it starts counting on Resume */
     } else if(cool.on){
       cool.on = false; cool.shelved = true; syncPhases(); /* un-ticked a set: keep the time, show rest again */
     }
   }
   phases.forEach(function(ph){
-    ph.toggle.addEventListener('click', function(){ togglePhase(ph); });
-    ph.finish.addEventListener('click', function(){ tapPhaseDone(ph); });
+    ph.toggle.addEventListener('click', function(){ noteAction(); togglePhase(ph); });
+    ph.finish.addEventListener('click', function(){ noteAction(); tapPhaseDone(ph); });
     ph.reset.addEventListener('click', function(){
       if(!window.confirm('Reset this timer to zero?')) return;
-      clearPhase(ph); renderPhases();
+      noteAction(); clearPhase(ph); renderPhases();
     });
   });
   function clockElapsedMs(){
@@ -702,7 +709,7 @@ function startApp(plan){
     syncWorkoutUI();
     renderClock();
   }
-  workoutMainBtn.addEventListener('click', function(){ ensureAudio(); if(workoutState === 'running') pauseWorkoutClock(); else if(workoutState === 'paused') resumeWorkoutClock(); });
+  workoutMainBtn.addEventListener('click', function(){ ensureAudio(); noteAction(); if(workoutState === 'running') pauseWorkoutClock(); else if(workoutState === 'paused') resumeWorkoutClock(); });
 
   /* ---------- Pages: which one may be shown depends on the workout state ---------- */
   var PAGES = ['plan','workout','summary'];
@@ -744,6 +751,7 @@ function startApp(plan){
     ensureAudio();
     if(workoutState === 'idle'){
       session = SessionRules.start(Date.now(), deviceTimeZone(), window.crypto);
+      noteAction();
       startClock(); runPhase(phases[0]); /* warm-up starts with the workout */
     }
     go('workout');
@@ -873,6 +881,7 @@ function startApp(plan){
       var b = document.createElement('button');
       b.type = 'button'; b.textContent = pair[1]; b.setAttribute('data-emode', pair[0]);
       b.addEventListener('click', function(){
+        noteAction();
         step._mode = pair[0];
         refreshExerciseMode(step);
       });
@@ -916,6 +925,7 @@ function startApp(plan){
     row._doneMode = null;
     row._start = null; /* workout time when the running set timer was started */
     row._dur = null;   /* measured length of a completed set */
+    row._doneAt = null; /* when it was completed (completionStamp) */
     var name = document.createElement('span'); name.className = 'set-name';
     name.appendChild(el('span', 'set-label')); name.appendChild(el('span', 'set-clock'));
     var input = document.createElement('input');
@@ -932,6 +942,7 @@ function startApp(plan){
       wInp.value = row._weight;
       wInp.setAttribute('aria-label', 'Total weight (lb) for this set');
       wInp.addEventListener('input', function(){
+        noteAction();
         row._weight = wInp.value; row._weightTouched = true;
       });
       var unit = document.createElement('span'); unit.className = 'unit'; unit.textContent = 'lb total';
@@ -942,6 +953,7 @@ function startApp(plan){
         var b = document.createElement('button');
         b.type = 'button'; b.textContent = lv; b.setAttribute('data-sband', lv);
         b.addEventListener('click', function(){
+          noteAction();
           row._band = lv; row._bandTouched = true;
           syncRowLoad(step, row);
         });
@@ -953,15 +965,17 @@ function startApp(plan){
     btn.type = 'button'; btn.className = 'set-done-btn'; btn.textContent = 'Start';
     row.appendChild(btn);
     btn.addEventListener('click', function(){
-      if(row.classList.contains('set-done')){ /* undo: the set and its time are cleared */
+      noteAction();
+      if(row.classList.contains('set-done')){ /* undo: the set, its time and its completion are cleared */
         row.classList.remove('set-done');
-        row._doneMode = null; row._start = null; row._dur = null;
+        row._doneMode = null; row._start = null; row._dur = null; row._doneAt = null;
         paintSetRow(row);
         updateProgress();
         return;
       }
       if(row._start == null){ startSet(row); return; }
       row._dur = setMs(row); row._start = null;
+      row._doneAt = completionStamp();
       row.classList.add('set-done');
       row._doneMode = step._mode;
       paintSetRow(row);
@@ -969,7 +983,7 @@ function startApp(plan){
       if(nowComplete){ stopRest(); clearAlert(); }
       else if(!workoutEnded) startRestTimer();
     });
-    input.addEventListener('input', function(){ row._repsTouched = true; });
+    input.addEventListener('input', function(){ noteAction(); row._repsTouched = true; });
     syncRowLoad(step, row);
     return row;
   }
@@ -1000,6 +1014,7 @@ function startApp(plan){
     var wrap = step.querySelector('.sets-wrap');
     var rows = wrap.querySelectorAll('.set-row');
     if(rows.length >= 8) return;
+    noteAction();
     var seed;
     if(rows.length){
       var last = rows[rows.length-1];
@@ -1018,6 +1033,7 @@ function startApp(plan){
     var wrap = step.querySelector('.sets-wrap');
     var rows = Array.prototype.slice.call(wrap.querySelectorAll('.set-row'));
     if(rows.length <= 1) return;
+    noteAction();
     var victim = rows[rows.length-1];
     for(var i = rows.length-1; i >= 0; i--){ if(!rows[i].classList.contains('set-done')){ victim = rows[i]; break; } }
     wrap.removeChild(victim);
@@ -1211,7 +1227,7 @@ function startApp(plan){
     /* ---------- Reset ---------- */
   function resetAll(){
     workoutEnded = false;
-    session = null; endedAt = null; keepInHistory = false; historySave = null;
+    session = null; endedAt = null; keepInHistory = false; historySave = null; lastActionAt = null;
     steps.forEach(function(step){
       var p = step._plan;
       var want = p ? p.sets : (parseInt(step.getAttribute('data-sets'),10) || 4);
@@ -1343,20 +1359,20 @@ function startApp(plan){
     runRest();
   }
   document.querySelectorAll('[data-secs]').forEach(function(b){
-    b.addEventListener('click', function(){ total = left = parseInt(b.getAttribute('data-secs'),10); stopRest(); clearAlert(); renderRest(); });
+    b.addEventListener('click', function(){ noteAction(); total = left = parseInt(b.getAttribute('data-secs'),10); stopRest(); clearAlert(); renderRest(); });
   });
   toggle.addEventListener('click', function(){
-    ensureAudio();
+    ensureAudio(); noteAction();
     if(timer){ stopRest(); return; }
     clearAlert();
     if(left<=0) left = total;
     runRest();
   });
-  document.getElementById('timerReset').addEventListener('click', function(){ stopRest(); clearAlert(); left = total; renderRest(); });
+  document.getElementById('timerReset').addEventListener('click', function(){ noteAction(); stopRest(); clearAlert(); left = total; renderRest(); });
 
   /* ---------- Rest dial on the floating timer (− / + , 10–120s in 5s steps) ---------- */
   function nudgeRest(delta){
-    ensureAudio();
+    ensureAudio(); noteAction();
     total = Math.min(120, Math.max(10, total + delta));
     if(!timer){ left = total; clearAlert(); renderRest(); }
   }
@@ -1390,7 +1406,10 @@ function startApp(plan){
   }
   /* ---------- Saved workout: kept in this browser only, restored on reopen ---------- */
   var storage = WorkoutStorage.browser();
-  var STALE_MS = 6 * 60 * 60 * 1000; /* a clock left running longer than this comes back paused */
+  /* With the preview off, a clock left running longer than this comes back paused. With it on, the timeout replaces this:
+     no save is older than its last workout action, so the timeout ends the session first. This only still applies
+     when the timeout couldn't end it (nothing could keep its record), so its clock never counts the hours away. */
+  var STALE_MS = 6 * 60 * 60 * 1000;
   function snapshot(){
     var data = {
       savedAt: Date.now(),
@@ -1398,7 +1417,7 @@ function startApp(plan){
       planTitle: plan.title,
       clock: { state: workoutState, elapsed: clockElapsedMs(), ended: workoutEnded },
       rest: total,
-      phases: phases.map(function(ph){ return { elapsed: phaseMs(ph), on: ph.on, done: ph.done, shelved: ph.shelved }; }),
+      phases: phases.map(function(ph){ return { elapsed: phaseMs(ph), on: ph.on, done: ph.done, shelved: ph.shelved, doneAt: ph.doneAt }; }),
       steps: steps.map(function(step, i){
         var ex = planInfo.exercises[i];
         return {
@@ -1411,16 +1430,18 @@ function startApp(plan){
           rows: Array.prototype.map.call(step.querySelectorAll('.set-row'), function(r){
             return { reps: r.querySelector('.reps-input').value, weight: r._weight, band: r._band,
               weightTouched: r._weightTouched, bandTouched: r._bandTouched, repsTouched: r._repsTouched,
-              done: r.classList.contains('set-done'), doneMode: r._doneMode, start: r._start, dur: r._dur };
+              done: r.classList.contains('set-done'), doneMode: r._doneMode, start: r._start, dur: r._dur, doneAt: r._doneAt };
           })
         };
       })
     };
     if(session){ data.id = session.id; data.startedAt = session.startedAt; data.timeZone = session.timeZone; data.localDate = session.localDate; }
+    if(lastActionAt != null) data.lastActionAt = lastActionAt;
     if(endedAt != null){ data.endedAt = endedAt; data.keepInHistory = keepInHistory; }
     return data;
   }
   function saveWorkout(){
+    if(expiring) return; /* the timed-out active session stays stored as it was until it is in History or kept on the device */
     storage.saveActiveSession(plan.id, snapshot());
   }
   function restoreWorkout(){
@@ -1438,6 +1459,7 @@ function startApp(plan){
     /* Older saves get a session ID and their start; nothing they hold is lost */
     var upgraded = SessionRules.upgrade(data, planInfo, deviceTimeZone(), window.crypto);
     if(upgraded.id) session = { id: upgraded.id, startedAt: upgraded.startedAt, timeZone: upgraded.timeZone, localDate: upgraded.localDate };
+    if(typeof upgraded.lastActionAt === 'number') lastActionAt = upgraded.lastActionAt;
     if(typeof data.endedAt === 'number'){ endedAt = data.endedAt; keepInHistory = !!data.keepInHistory; }
     steps.forEach(function(step){
       var d = byId[step._id];
@@ -1455,6 +1477,7 @@ function startApp(plan){
           row.classList.add('set-done');
           row._doneMode = saved.doneMode;
           row._dur = typeof saved.dur === 'number' ? saved.dur : null;
+          row._doneAt = saved.doneAt || null;
         }
         else if(typeof saved.start === 'number') row._start = saved.start;
         wrap.appendChild(row);
@@ -1474,7 +1497,7 @@ function startApp(plan){
       else workoutState = 'paused';
     }
     else if(workoutState !== 'paused') workoutState = 'idle';
-    if(workoutState === 'idle'){ session = null; endedAt = null; keepInHistory = false; } /* not started: no session yet */
+    if(workoutState === 'idle'){ session = null; endedAt = null; keepInHistory = false; lastActionAt = null; } /* not started: no session yet */
     /* Older saves could be finished but still reopenable; finished is now always final */
     if(workoutState === 'finished') workoutEnded = true;
     var timeAway = workoutState === 'running' ? away : 0; /* zero if it came back paused */
@@ -1482,12 +1505,38 @@ function startApp(plan){
       var saved = (data.phases && data.phases[i]) || {};
       ph.done = !!saved.done;
       ph.shelved = !!saved.shelved;
+      ph.doneAt = ph.done ? saved.doneAt || null : null;
       ph.on = !!saved.on && !ph.done;
       ph.accum = Math.max(0, Number(saved.elapsed) || 0) + (ph.on ? timeAway : 0);
       ph.since = 0;
     });
   }
   restoreWorkout();
+  /* ---------- Timeout: with the history preview on, an active session left 6 hours without a workout action ends ----------
+     Checked when the page opens, when it is shown again, and before any tap or edit is handled (window capture runs
+     first), so a tab left open overnight ends too. The tap that finds it is not handled. Ending it saves the session
+     if a set is complete, then clears the workout, as on any other app page (preview.js). */
+  var expiring = false, timeoutFailed = false;
+  function checkTimeout(){
+    if(expiring) return true;
+    if(timeoutFailed || !storage.previewOn() || !session || endedAt != null) return false;
+    var active = snapshot(), now = Date.now();
+    if(!SessionRules.timedOut(active, now)) return false;
+    expiring = true;
+    pagePreview.endTimedOut(plan.id, active, now).then(function(result){
+      expiring = false;
+      if(result.ended){ resetAll(); saveWorkout(); }
+      else timeoutFailed = true; /* nothing could keep it, so it stays, and the workout goes on */
+      if(result.message) window.alert(result.message);
+    });
+    return true;
+  }
+  ['click', 'input'].forEach(function(type){
+    window.addEventListener(type, function(e){
+      if(checkTimeout()){ e.preventDefault(); e.stopImmediatePropagation(); }
+    }, true);
+  });
+  document.addEventListener('visibilitychange', function(){ if(document.visibilityState === 'visible') checkTimeout(); });
   /* Save after each tap or edit (the app's own handlers run first), and when leaving the page */
   document.addEventListener('click', saveWorkout);
   document.addEventListener('input', saveWorkout);
@@ -1502,6 +1551,7 @@ function startApp(plan){
   showPage();
   /* A reloaded Summary saves again, in case the first save didn't finish. It never makes a second session. */
   if(workoutState === 'finished' && keepInHistory) recordSession();
+  checkTimeout();
 }
 </script>
 <script>

@@ -11,6 +11,8 @@ function memoryLocal(initial) {
     removeItem: (key) => { items.delete(key); },
     raw: (key) => items.get(key),
     keys: () => [...items.keys()],
+    get length() { return items.size; },
+    key: (i) => [...items.keys()][i] ?? null,
   };
 }
 
@@ -581,4 +583,24 @@ test('a draft saved with the clock ahead is not kept past 7 days by it', () => {
   storage.correctionDrafts.save(draft('a', { savedAt: NOW + 30 * DAY }));
 
   assert.deepEqual(storage.correctionDrafts.load('a', '2026-11-28T18:05:00.000Z', NOW), { draft: null, stale: false });
+});
+
+test('the plans with an active session stored are listed, so any page can check them', () => {
+  const local = memoryLocal({
+    'workout:preview': 'history',
+    'workout:unsaved-sessions': '{}',
+    'workout:tennis-fullbody:v1': '{}',
+    'workout:sprint-day:v1': '{}',
+    'other-site:thing:v1': '{}',
+  });
+
+  assert.deepEqual(WorkoutStorage.create({ local }).activeSessionPlanIds().sort(), ['sprint-day', 'tennis-fullbody']);
+});
+
+test('no plans are listed when storage is blocked', () => {
+  const local = memoryLocal();
+  Object.defineProperty(local, 'length', { get: () => { throw new Error('SecurityError'); } });
+
+  assert.deepEqual(WorkoutStorage.create({ local }).activeSessionPlanIds(), []);
+  assert.deepEqual(WorkoutStorage.create({ local: null }).activeSessionPlanIds(), []);
 });

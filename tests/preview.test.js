@@ -2,6 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const WorkoutStorage = require('../plans/storage.js');
 const WorkoutPreview = require('../plans/preview.js');
+const SessionRules = require('../plans/session.js');
 
 /* A stand-in for the browser's localStorage, kept in memory */
 function memoryLocal() {
@@ -10,6 +11,8 @@ function memoryLocal() {
     getItem: (key) => (items.has(key) ? items.get(key) : null),
     setItem: (key, value) => { items.set(key, String(value)); },
     removeItem: (key) => { items.delete(key); },
+    get length() { return items.size; },
+    key: (i) => [...items.keys()][i] ?? null,
   };
 }
 
@@ -218,4 +221,161 @@ test('with the preview off and nothing unsaved, History storage is not opened, s
   storage.setPreview(true);
   await WorkoutPreview.create({ storage }).saveUnsavedSessions();
   assert.equal(opened, 1);
+});
+
+/* Timed-out workouts: any app page ends them from stored data alone */
+
+const HOUR = 60 * 60 * 1000;
+const LAST_ACTION = Date.UTC(2026, 10, 28, 19, 0);
+
+/* A paused workout as workout.html stores it: one complete squat set, one done without its weight */
+function leftWorkout(id = 'a1b2c3d4-0000-4000-8000-000000000001') {
+  const setRow = (fields) => ({ reps: '6', weight: '135', band: 'Medium', weightTouched: false, bandTouched: false,
+    repsTouched: false, done: false, doneMode: null, start: null, dur: null, ...fields });
+  return {
+    savedAt: LAST_ACTION, lastActionAt: LAST_ACTION, planId: 'tennis-fullbody', planTitle: 'Pro Tennis Gym Workout',
+    id, startedAt: LAST_ACTION - HOUR, timeZone: 'America/New_York', localDate: '2026-11-28',
+    clock: { state: 'paused', elapsed: 1800000, ended: false }, rest: 60,
+    phases: [{ elapsed: 300000, on: false, done: true, shelved: false }, { elapsed: 0, on: false, done: false, shelved: false }],
+    steps: [{
+      id: 'EX-0001', name: 'Barbell Back Squat', target: { sets: 4, reps: 6 }, logsLoad: true, mode: 'weight',
+      plan: { mode: 'weight', band: 'Medium', weight: '135', reps: 6 },
+      rows: [
+        setRow({ done: true, doneMode: 'weight', dur: 40000, doneAt: { clock: 900000, at: LAST_ACTION - 10 * 60000 } }),
+        setRow({ weight: '', done: true, doneMode: 'weight', dur: 40000, doneAt: { clock: 1700000, at: LAST_ACTION - 60000 } }),
+        setRow({}), setRow({}),
+      ],
+    }],
+  };
+}
+
+function timeoutDevice({ previewOn = true, sessions } = {}) {
+  const local = memoryLocal();
+  const setItem = local.setItem;
+  let full = false;
+  local.setItem = (key, value) => { if (full) throw new Error('QuotaExceededError'); setItem(key, value); };
+  const store = sessions || WorkoutStorage.memorySessions();
+  const open = () => WorkoutStorage.create({ local, sessions: store });
+  open().setPreview(previewOn);
+  return {
+    leave: (active = leftWorkout()) => open().saveActiveSession(active.planId, active),
+    preview: () => WorkoutPreview.create({ storage: open(), rules: SessionRules }),
+    active: () => open().loadActiveSession('tennis-fullbody'),
+    list: async () => (await open().sessions.list()).sessions,
+    fillUp: () => { full = true; },
+  };
+}
+
+test('opening any page after 6 hours saves the timed-out workout to History once, and the next workout starts fresh', async () => {
+  const device = timeoutDevice();
+  device.leave();
+
+  const result = await device.preview().endTimedOutSessions(LAST_ACTION + 6 * HOUR);
+  await device.preview().endTimedOutSessions(LAST_ACTION + 7 * HOUR); /* opened again */
+
+  const saved = await device.list();
+  assert.equal(saved.length, 1);
+  assert.equal(saved[0].endedBy, 'timeout');
+  assert.deepEqual(saved[0].exercises[0].sets.map((set) => set.done), [true, false, false, false]);
+  assert.equal(device.active().clock.state, 'idle');
+  assert.equal(device.active().id, undefined);
+  assert.equal(result.ended, 1);
+  assert.equal(result.message, 'A workout left for 6 hours without activity ended by itself, and was saved to History.');
+});
+
+test('a workout left just under 6 hours is not changed', async () => {
+  const device = timeoutDevice();
+  device.leave();
+
+  const result = await device.preview().endTimedOutSessions(LAST_ACTION + 6 * HOUR - 1);
+
+  assert.deepEqual(device.active(), leftWorkout());
+  assert.deepEqual(await device.list(), []);
+  assert.deepEqual(result, { ended: 0, message: '' });
+});
+
+test('with the preview off, a workout left for 6 hours is not changed', async () => {
+  const device = timeoutDevice({ previewOn: false });
+  device.leave();
+
+  await device.preview().endTimedOutSessions(LAST_ACTION + 9 * HOUR);
+
+  assert.deepEqual(device.active(), leftWorkout());
+});
+
+test('a timed-out workout with no complete set is cleared without saving', async () => {
+  const device = timeoutDevice();
+  const active = leftWorkout();
+  active.steps[0].rows[0].weight = '';
+  device.leave(active);
+
+  const result = await device.preview().endTimedOutSessions(LAST_ACTION + 9 * HOUR);
+
+  assert.deepEqual(await device.list(), []);
+  assert.equal(device.active().clock.state, 'idle');
+  assert.equal(result.message, 'A workout left for 6 hours without activity ended by itself. No set was done with its reps and weight or band level, so nothing was saved to History.');
+});
+
+test('a timed-out workout that can be neither saved nor kept on the device is left as it is', async () => {
+  const failing = { insert: () => Promise.reject(new Error('disk full')), getAll: () => Promise.resolve([]) };
+  const device = timeoutDevice({ sessions: failing });
+  device.leave();
+  device.fillUp(); /* nothing new can be stored */
+
+  const result = await device.preview().endTimedOutSessions(LAST_ACTION + 9 * HOUR);
+
+  assert.deepEqual(device.active(), leftWorkout());
+  assert.equal(result.ended, 0);
+});
+
+test('a timed-out workout whose save failed is cleared once it is kept on the device to be saved later', async () => {
+  const failing = { insert: () => Promise.reject(new Error('disk full')), getAll: () => Promise.resolve([]) };
+  const device = timeoutDevice({ sessions: failing });
+  device.leave();
+
+  const result = await device.preview().endTimedOutSessions(LAST_ACTION + 9 * HOUR);
+
+  assert.equal(device.active().clock.state, 'idle');
+  assert.match(result.message, /couldn’t be saved to History yet\. It’s stored on this device/);
+});
+
+test('ending a timed-out workout never clears a different workout started since', async () => {
+  const device = timeoutDevice();
+  const next = leftWorkout('a1b2c3d4-0000-4000-8000-000000000002');
+  next.lastActionAt = LAST_ACTION + 9 * HOUR;
+  device.leave(next);
+
+  const result = await device.preview().endTimedOut('tennis-fullbody', leftWorkout(), LAST_ACTION + 9 * HOUR);
+
+  assert.equal(result.ended, true);
+  assert.equal((await device.list()).length, 1);
+  assert.deepEqual(device.active(), next);
+});
+
+test('for checking by hand, a stored workout can be made to look hours older, and then times out once', async () => {
+  const device = timeoutDevice();
+  device.leave();
+
+  const aged = device.preview().ageActiveSessions('?age=7', 'localhost');
+  const result = await device.preview().endTimedOutSessions(LAST_ACTION + HOUR);
+  await device.preview().endTimedOutSessions(LAST_ACTION + HOUR);
+
+  assert.equal(aged, 1);
+  const saved = await device.list();
+  assert.equal(saved.length, 1);
+  assert.equal(saved[0].endedAt, new Date(LAST_ACTION - 7 * HOUR - 10 * 60000).toISOString());
+  assert.equal(saved[0].startedAt, new Date(LAST_ACTION - 8 * HOUR).toISOString());
+  assert.equal(result.ended, 1);
+});
+
+test('making a workout look older works only on this computer, never on the published site', () => {
+  const device = timeoutDevice();
+  device.leave();
+
+  for (const host of ['example.github.io', '192.168.1.20', 'localhost.example.com']) {
+    assert.equal(device.preview().ageActiveSessions('?age=7', host), 0, host);
+  }
+  assert.equal(device.preview().ageActiveSessions('?age=lots', '127.0.0.1'), 0);
+  assert.equal(device.preview().ageActiveSessions('', 'localhost'), 0);
+  assert.deepEqual(device.active(), leftWorkout());
 });
