@@ -124,9 +124,10 @@
       if(hasDone && library) actions.appendChild(button('pill-btn', 'Correct sets', function(){ renderDetails(s, library, true); focusFirstInput(); }));
       actions.appendChild(button('pill-btn', 'Delete session', function(){ actions.hidden = true; renderDeleteConfirm(s, head, actions); }));
     }
-    if(editing) head.appendChild(el('p', 'muted', 'Correct the reps and load of done sets. Every done set needs its reps, and its weight or band level where the exercise takes one. Times, dates and which sets were done can’t be changed.'));
+    if(editing) head.appendChild(el('p', 'muted', 'Correct which sets were done, and their reps and load. Every done set needs its reps, and its weight or band level where the exercise takes one. A set newly marked done also needs its set time. Dates, other times and the training time can’t be changed.'));
     if(!library) holder.appendChild(el('p', 'notice', 'The exercise library couldn’t be loaded, so exercises are shown with the names saved in this session' + (hasDone ? ', and the session can’t be corrected until it loads.' : '.')));
-    var inputs = []; /* { exercise, set, field, input, where } for each correctable value; where names the set in messages */
+    /* For each set while correcting: { exercise, set, where, check, inputs: [{ field, input, active() }] }; where names the set in messages */
+    var rows = [];
     s.exercises.forEach(function(ex, exIndex){
       var name = SessionRules.exerciseName(ex, library), logsLoad = SessionRules.logsLoad(ex, library);
       var card = holder.appendChild(el('section', 'card session-item'));
@@ -139,36 +140,74 @@
       ex.sets.forEach(function(set, i){
         var tr = body.appendChild(el('tr', set.done ? null : 'not-done'));
         var th = tr.appendChild(el('th', null, String(i + 1))); th.scope = 'row';
-        tr.appendChild(el('td', null, set.done ? '✓ Done' : 'Not done'));
-        var repsCell = tr.appendChild(el('td')), loadCell = tr.appendChild(el('td'));
-        function add(field, input, cell, label){
-          input.className = 'set-input'; input.setAttribute('aria-label', name + ', set ' + (i + 1) + ', ' + label);
-          cell.appendChild(input);
-          inputs.push({ exercise: exIndex, set: i, field: field, input: input, where: name + ', set ' + (i + 1) });
-        }
-        if(editing && set.done){
-          var reps = el('input'); reps.type = 'text'; reps.inputMode = 'numeric'; reps.autocomplete = 'off';
-          reps.value = set.reps != null ? String(set.reps) : '';
-          add('reps', reps, repsCell, 'reps');
-          if(set.load && set.load.type === 'band'){
-            var band = el('select');
-            SessionRules.BANDS.forEach(function(level){ band.appendChild(el('option', null, level)).value = level; });
-            band.value = set.load.level;
-            add('band', band, loadCell, 'band level');
-          }else if(logsLoad){
-            var weight = el('input'); weight.type = 'text'; weight.inputMode = 'decimal'; weight.autocomplete = 'off';
-            weight.value = set.load ? String(set.load.lb) : '';
-            add('weight', weight, loadCell, 'weight in lb');
-            loadCell.appendChild(document.createTextNode(' lb'));
-          }else loadCell.textContent = '—';
-        }else{
+        var doneCell = tr.appendChild(el('td')), repsCell = tr.appendChild(el('td')), loadCell = tr.appendChild(el('td')), timeCell = tr.appendChild(el('td'));
+        var timeText = typeof set.durationMs === 'number' ? fmtDur(set.durationMs) : '—';
+        if(!editing){
+          doneCell.textContent = set.done ? '✓ Done' : 'Not done';
           repsCell.textContent = set.done && set.reps != null ? String(set.reps) : '—';
           loadCell.textContent = set.done ? loadText(set.load) : '—';
+          timeCell.textContent = timeText;
+          return;
         }
-        tr.appendChild(el('td', null, typeof set.durationMs === 'number' ? fmtDur(set.durationMs) : '—'));
+        var label = name + ', set ' + (i + 1);
+        var row = { exercise: exIndex, set: i, where: label, inputs: [] };
+        rows.push(row);
+        var checkLabel = doneCell.appendChild(el('label', 'done-check'));
+        row.check = checkLabel.appendChild(el('input')); row.check.type = 'checkbox'; row.check.checked = set.done;
+        row.check.setAttribute('aria-label', label + ', done');
+        /* Fields show only while the set is ticked done; otherwise the cell shows a dash */
+        function slot(cell){ var on = cell.appendChild(el('span')), off = cell.appendChild(el('span', null, '—')); return { on: on, off: off }; }
+        var slots = [slot(repsCell), slot(loadCell)];
+        function add(field, input, holderEl, what, active){
+          if(input.tagName === 'INPUT'){ input.type = 'text'; input.autocomplete = 'off'; }
+          input.className = 'set-input'; input.setAttribute('aria-label', label + ', ' + what);
+          holderEl.appendChild(input);
+          row.inputs.push({ field: field, input: input, active: active || function(){ return true; } });
+          return input;
+        }
+        function bandSelect(){
+          var band = el('select');
+          SessionRules.BANDS.forEach(function(level){ band.appendChild(el('option', null, level)).value = level; });
+          return band;
+        }
+        var reps = add('reps', el('input'), slots[0].on, 'reps'); reps.inputMode = 'numeric';
+        reps.value = set.done && set.reps != null ? String(set.reps) : '';
+        var kind = null;
+        if(!logsLoad){ slots[1].on.textContent = '—'; }
+        else if(set.done){ /* a done set keeps weight or band */
+          if(set.load && set.load.type === 'band') add('band', bandSelect(), slots[1].on, 'band level').value = set.load.level;
+          else{
+            var w = add('weight', el('input'), slots[1].on, 'weight in lb'); w.inputMode = 'decimal';
+            w.value = set.load ? String(set.load.lb) : '';
+            slots[1].on.appendChild(document.createTextNode(' lb'));
+          }
+        }else{ /* a set newly marked done: weight or band, as the person chooses */
+          slots[1].on.className = 'load-fields';
+          kind = slots[1].on.appendChild(el('select', 'set-input'));
+          kind.setAttribute('aria-label', label + ', weight or band');
+          [['weight', 'Weight'], ['band', 'Band']].forEach(function(k){ kind.appendChild(el('option', null, k[1])).value = k[0]; });
+          row.kind = kind; /* chooses whether weight or band is sent */
+          var weightBox = slots[1].on.appendChild(el('span')), bandBox = slots[1].on.appendChild(el('span'));
+          var nw = add('weight', el('input'), weightBox, 'weight in lb', function(){ return kind.value === 'weight'; }); nw.inputMode = 'decimal';
+          weightBox.appendChild(document.createTextNode(' lb'));
+          add('band', bandSelect(), bandBox, 'band level', function(){ return kind.value === 'band'; }).value = 'Medium';
+          kind.addEventListener('change', function(){ weightBox.hidden = kind.value !== 'weight'; bandBox.hidden = kind.value !== 'band'; });
+          bandBox.hidden = true;
+        }
+        slots.push(slot(timeCell));
+        if(set.done) slots[2].on.textContent = timeText; /* a recorded set time can't change */
+        else{
+          var t = add('time', el('input'), slots[2].on, 'set time, minutes and seconds'); t.placeholder = 'm:ss'; t.inputMode = 'numeric'; t.classList.add('time-input');
+        }
+        function update(){
+          slots.forEach(function(sl){ sl.on.hidden = !row.check.checked; sl.off.hidden = row.check.checked; });
+          tr.className = row.check.checked ? '' : 'not-done';
+        }
+        row.check.addEventListener('change', update);
+        update();
       });
     });
-    if(editing) renderEditBar(s, library, inputs);
+    if(editing) renderEditBar(s, library, rows);
   }
   /* Delete asks first. Once deleted, the session is gone from History, and the page goes back to the list.
      A failed delete says so and leaves the session as it is. */
@@ -196,16 +235,29 @@
       });
     }
   }
-  function focusFirstInput(){ var first = holder.querySelector('.set-input'); if(first) first.focus(); }
+  /* The first field that shows: a not-done set's fields are hidden until it is ticked, so its checkbox may come first */
+  function focusFirstInput(){
+    var first = [].filter.call(holder.querySelectorAll('.done-check input, .set-input'), function(e){ return e.offsetParent !== null; })[0];
+    if(first) first.focus();
+  }
 
-  /* Save and Cancel for a correction. Nothing is changed until Save works; a failed save keeps the previous values. */
-  function renderEditBar(s, library, inputs){
+  /* Save and Cancel for a correction. Save checks the entries, then asks to confirm before anything is saved.
+     Nothing is changed until the save works; a failed save keeps the previous values. */
+  function renderEditBar(s, library, rows){
     var bar = holder.appendChild(el('div', 'edit-bar'));
     var message = bar.appendChild(el('div', 'notice problem'));
     message.setAttribute('role', 'alert');
+    var question = bar.appendChild(el('div', 'notice'));
+    question.setAttribute('role', 'status');
     var actions = bar.appendChild(el('div', 'edit-actions'));
     var save = actions.appendChild(button('pill-btn primary', 'Save', onSave));
     var cancel = actions.appendChild(button('pill-btn', 'Cancel', function(){ renderDetails(s, library, false); title.focus(); }));
+    var confirmActions = bar.appendChild(el('div', 'edit-actions'));
+    var confirmSave = confirmActions.appendChild(button('pill-btn primary', 'Save changes', function(){ store(pending); }));
+    var keepEditing = confirmActions.appendChild(button('pill-btn', 'Keep editing', function(){ confirming(null); save.focus(); }));
+    var confirmCancel = confirmActions.appendChild(button('pill-btn', 'Cancel', function(){ renderDetails(s, library, false); title.focus(); }));
+    var pending = null; /* the checked correction waiting to be confirmed */
+    confirming(null);
     /* text: the message, or '' for none. lines: details listed under it. */
     function showProblems(text, lines){
       message.textContent = text;
@@ -213,20 +265,40 @@
       var list = message.appendChild(el('ul'));
       lines.forEach(function(line){ list.appendChild(el('li', null, line)); });
     }
-    function onSave(){
-      var edits = {}, order = [];
-      inputs.forEach(function(item){
-        item.input.removeAttribute('aria-invalid');
-        var key = item.exercise + ':' + item.set;
-        if(!edits[key]){ edits[key] = { exercise: item.exercise, set: item.set }; order.push(key); }
-        edits[key][item.field] = item.input.value;
+    /* While a correction waits to be confirmed, the entries can't change, so what is saved is what was asked about */
+    function confirming(record){
+      pending = record;
+      actions.hidden = !!record; confirmActions.hidden = !record;
+      rows.forEach(function(row){
+        [row.check, row.kind].concat(row.inputs.map(function(it){ return it.input; })).forEach(function(input){ if(input) input.disabled = !!record; });
       });
-      var result = SessionRules.correct(s, order.map(function(k){ return edits[k]; }), Date.now(), library);
+      question.textContent = record ? confirmText(record) : '';
+    }
+    function confirmText(record){
+      var before = SessionRules.setCounts(s), after = SessionRules.setCounts(record);
+      function label(st){ return STATUS[st] || st; }
+      return 'Save these corrections? '
+        + (before.done !== after.done ? 'Sets done goes from ' + before.done + ' to ' + after.done : 'Sets done stays ' + after.done) + ' of ' + after.total + '. '
+        + (record.status !== s.status ? 'Status changes from ' + label(s.status) + ' to ' + label(record.status) : 'Status stays ' + label(s.status)) + '.';
+    }
+    function onSave(){
+      var inputs = [], edits = rows.map(function(row){
+        var edit = { exercise: row.exercise, set: row.set, done: row.check.checked };
+        row.inputs.forEach(function(it){
+          it.input.removeAttribute('aria-invalid');
+          if(!row.check.checked || !it.active()) return;
+          edit[it.field] = it.input.value;
+          inputs.push({ exercise: row.exercise, set: row.set, field: it.field, input: it.input, where: row.where });
+        });
+        return edit;
+      });
+      var result = SessionRules.correct(s, edits, Date.now(), library);
       if(!result.ok){
         var lines = result.problems.map(function(p){
           var item = inputs.filter(function(it){ return it.exercise === p.exercise && it.set === p.set && it.field === p.field; })[0];
+          var row = rows.filter(function(r){ return r.exercise === p.exercise && r.set === p.set; })[0];
           if(item) item.input.setAttribute('aria-invalid', 'true');
-          return (item ? item.where + ': ' : '') + p.message;
+          return (row ? row.where + ': ' : '') + p.message;
         });
         if(lines.length === 1) showProblems('Nothing was saved. ' + lines[0]);
         else showProblems('Nothing was saved. Fix these:', lines);
@@ -235,13 +307,19 @@
         return;
       }
       if(!result.changed){ renderDetails(s, library, false, 'Nothing was changed.'); title.focus(); return; }
+      showProblems('');
+      confirming(result.record);
+      confirmSave.focus();
+    }
+    function store(record){
       var mine = latest;
-      save.disabled = cancel.disabled = true; save.textContent = 'Saving…'; showProblems('');
-      storage.sessions.correct(result.record).then(function(saved){
+      confirmSave.disabled = keepEditing.disabled = confirmCancel.disabled = true; confirmSave.textContent = 'Saving…';
+      storage.sessions.correct(record).then(function(saved){
         if(mine !== latest) return; /* the person has already moved on */
-        if(saved.ok){ renderDetails(result.record, library, false, 'Correction saved.'); title.focus({ preventScroll: true }); window.scrollTo(0, 0); return; }
+        if(saved.ok){ renderDetails(record, library, false, 'Correction saved.'); title.focus({ preventScroll: true }); window.scrollTo(0, 0); return; }
         console.error('Saving the correction failed', saved.error);
-        save.disabled = cancel.disabled = false; save.textContent = 'Save';
+        confirmSave.disabled = keepEditing.disabled = confirmCancel.disabled = false; confirmSave.textContent = 'Save changes';
+        confirming(null);
         showProblems('The correction couldn’t be saved, so the session keeps its previous values. Try Save again, or Cancel.');
       });
     }

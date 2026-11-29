@@ -162,8 +162,25 @@
   var NO_LIBRARY = 'The exercise library couldn’t be loaded, so this session can’t be corrected now. Try again later.';
   var ENTER_WEIGHT = 'Enter the weight in lb.';
 
-  /* A session record with corrections to its done sets, as entered on the History page.
-     edits: [{ exercise: index, set: index, reps: text, weight: text } or { ..., band: level }]; leave out what isn't edited.
+  /* A set time as entered: m:ss, h:mm:ss or whole seconds, more than 0, in ms; or null if it isn't one */
+  function setTimeMs(value){
+    var text = entered(value), m;
+    if(/^\d+$/.test(text)) m = [0, 0, text];
+    else if((m = /^(\d+):([0-5]\d)$/.exec(text))) m = [0, m[1], m[2]];
+    else if((m = /^(\d+):([0-5]\d):([0-5]\d)$/.exec(text))) m = [m[1], m[2], m[3]];
+    else return null;
+    var total = ((Number(m[0]) * 60 + Number(m[1])) * 60 + Number(m[2])) * 1000;
+    return total > 0 ? total : null;
+  }
+  var NOT_DONE = { done: false, reps: null, load: null, durationMs: null };
+
+  /* A session record with corrections, as entered on the History page.
+     edits: [{ exercise: index, set: index, done: true | false, reps: text, weight: text, band: level, time: text }];
+     leave out what isn't edited.
+     - A done set: reps and load can change; its set time can't, and it can't switch between weight and band.
+     - A set marked not done loses its reps, load and set time.
+     - A set newly marked done needs reps, a set time, and a weight or band level if the exercise logs load.
+     - If which sets are done changes, status follows the 75% rule again. At least one set must stay done.
      now: ms, the time of the correction. library: library/catalog.json as loaded, or null.
      A session can't be saved with missing data: every done set of an exercise that logs load needs a weight
      or band level afterwards, including sets recorded without one. That needs the library, so without it nothing is corrected.
@@ -171,15 +188,30 @@
      or { ok: false, problems: [{ exercise, set, field, message }] }. */
   function correct(record, edits, now, library){
     var unknown = record.exercises.some(function(ex){
-      return logsLoad(ex, library) == null && ex.sets.some(function(set){ return set.done; });
+      return logsLoad(ex, library) == null && (ex.sets.some(function(set){ return set.done; })
+        || edits.some(function(edit){ return edit.done && record.exercises[edit.exercise] === ex; }));
     });
     if(unknown) return { ok: false, problems: [{ exercise: null, set: null, field: 'library', message: NO_LIBRARY }] };
-    var out = JSON.parse(JSON.stringify(record)), problems = [], changed = false;
+    var out = JSON.parse(JSON.stringify(record)), problems = [], changed = false, doneChanged = false;
     function refuse(edit, field, message){ problems.push({ exercise: edit.exercise, set: edit.set, field: field, message: message }); }
     edits.forEach(function(edit){
       var exercise = out.exercises[edit.exercise], set = exercise && exercise.sets[edit.set];
-      if(!set || !set.done) return refuse(edit, 'set', 'Only done sets can be corrected.');
-      var isBand = !!set.load && set.load.type === 'band';
+      if(!set) return refuse(edit, 'set', 'There is no such set.');
+      var wasDone = set.done, nowDone = 'done' in edit ? !!edit.done : wasDone;
+      if(!nowDone){
+        if('reps' in edit || 'weight' in edit || 'band' in edit || 'time' in edit) return refuse(edit, 'set', 'Only done sets can be corrected.');
+        if(wasDone){ exercise.sets[edit.set] = copy(NOT_DONE); changed = doneChanged = true; }
+        return;
+      }
+      if(!wasDone){
+        set.done = true; changed = doneChanged = true;
+        if(!('reps' in edit)){ edit = copy(edit); edit.reps = ''; }
+        var ms = setTimeMs(edit.time);
+        if(ms == null) refuse(edit, 'time', 'Enter the set time as minutes and seconds, like 1:30.');
+        else set.durationMs = ms;
+        if('weight' in edit && 'band' in edit) return refuse(edit, 'band', 'Choose a weight or a band level, not both.');
+      }else if('time' in edit) refuse(edit, 'time', 'Set times can’t be changed.');
+      var isBand = wasDone ? !!set.load && set.load.type === 'band' : 'band' in edit;
       if('reps' in edit){
         var reps = wholeReps(edit.reps);
         if(reps == null) refuse(edit, 'reps', 'Reps must be a whole number, 0 or more.');
@@ -195,18 +227,22 @@
       }
       if('band' in edit){
         if(!isBand) refuse(edit, 'band', 'Only a band set can have a band level.');
+        else if(!logsLoad(exercise, library)) refuse(edit, 'band', 'This exercise logs no band level.');
         else if(BANDS.indexOf(edit.band) < 0) refuse(edit, 'band', 'Band level must be Light, Medium or Heavy.');
-        else if(edit.band !== set.load.level){ set.load = { type: 'band', level: edit.band }; changed = true; }
+        else if(!set.load || edit.band !== set.load.level){ set.load = { type: 'band', level: edit.band }; changed = true; }
       }
     });
     out.exercises.forEach(function(ex, i){
       if(!logsLoad(ex, library)) return;
       ex.sets.forEach(function(set, j){
-        var reported = problems.some(function(p){ return p.exercise === i && p.set === j && p.field === 'weight'; });
+        var reported = problems.some(function(p){ return p.exercise === i && p.set === j && (p.field === 'weight' || p.field === 'band'); });
         if(set.done && !set.load && !reported) refuse({ exercise: i, set: j }, 'weight', ENTER_WEIGHT);
       });
     });
+    var counts = setCounts(out);
+    if(!counts.done) refuse({ exercise: null, set: null }, 'set', 'At least one set must stay done. To remove the whole session, delete it.');
     if(problems.length) return { ok: false, problems: problems };
+    if(doneChanged) out.status = status(counts.done, counts.total, out.endedBy);
     if(changed) out.updatedAt = new Date(now).toISOString();
     return { ok: true, changed: changed, record: changed ? out : record };
   }

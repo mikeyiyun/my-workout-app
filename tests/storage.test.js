@@ -340,20 +340,17 @@ test('a correction the store fails to save is reported, and the previous values 
   assert.equal((await WorkoutStorage.create({ local: memoryLocal() }).sessions.correct(original)).ok, false); /* no store at all */
 });
 
-test('storage refuses a correction that changes anything but reps and load on done sets, and keeps the session as it was', async () => {
+test('storage refuses a correction that changes anything a correction can’t, and keeps the session as it was', async () => {
   const storage = withSessions();
   const original = sessionRecord('a', '2026-11-28T18:05:00.000Z');
   await storage.sessions.add(original);
-  const notDone = sessionRecord('a', '2026-11-28T18:05:00.000Z');
-  notDone.exercises[0].sets[0] = { done: false, reps: null, load: null, durationMs: null };
   const toBand = sessionRecord('a', '2026-11-28T18:05:00.000Z');
   toBand.exercises[0].sets[0].load = { type: 'band', level: 'Heavy' };
   const refused = [
     sessionRecord('a', '2026-11-28T18:05:00.000Z', { trainingMs: 1 }),
-    sessionRecord('a', '2026-11-28T18:05:00.000Z', { status: 'partial' }),
+    sessionRecord('a', '2026-11-28T18:05:00.000Z', { endedAt: '2026-11-28T19:00:00.000Z' }),
     sessionRecord('a', '2026-11-28T18:05:00.000Z', { localDate: '2026-11-27' }),
     sessionRecord('a', '2026-11-28T18:05:00.000Z', { exercises: [] }),
-    notDone,
     toBand,
   ];
 
@@ -443,4 +440,37 @@ test('a deletion marker is never older than the session it replaces, so restorin
 
   assert.deepEqual(await store.getAll(),
     [{ id: 'a', updatedAt: '2026-11-29T12:00:00.000Z', deletedAt: '2026-11-29T09:00:00.000Z' }]);
+});
+
+test('a correction may change which sets are done, their set times and the status, and is kept', async () => {
+  const storage = withSessions();
+  const original = sessionRecord('a', '2026-11-28T18:05:00.000Z');
+  original.exercises[0].sets.push({ done: false, reps: null, load: null, durationMs: null });
+  await storage.sessions.add(original);
+  const corrected = JSON.parse(JSON.stringify(original));
+  corrected.exercises[0].sets[0] = { done: false, reps: null, load: null, durationMs: null };
+  corrected.exercises[0].sets[1] = { done: true, reps: 5, load: { type: 'band', level: 'Light' }, durationMs: 30000 };
+  corrected.status = 'partial';
+  corrected.updatedAt = '2026-11-29T09:00:00.000Z';
+
+  assert.deepEqual(await storage.sessions.correct(corrected), { ok: true });
+  assert.deepEqual((await storage.sessions.get('a')).session, corrected);
+});
+
+test('storage refuses a correction that retimes a done set, adds a set, changes status while the same sets are done, leaves values on a not-done set, or leaves no set done', async () => {
+  const storage = withSessions();
+  const original = sessionRecord('a', '2026-11-28T18:05:00.000Z');
+  original.exercises[0].sets.push({ done: false, reps: null, load: null, durationMs: null });
+  await storage.sessions.add(original);
+  const variant = (change) => { const r = JSON.parse(JSON.stringify(original)); change(r); return r; };
+  const refused = {
+    retimed: variant((r) => { r.exercises[0].sets[0].durationMs = 1000; }),
+    extraSet: variant((r) => { r.exercises[0].sets.push({ done: true, reps: 5, load: null, durationMs: 1000 }); }),
+    statusOnly: variant((r) => { r.status = 'partial'; }),
+    valuesOnNotDone: variant((r) => { r.exercises[0].sets[1].reps = 5; }),
+    noneDone: variant((r) => { r.exercises[0].sets[0] = { done: false, reps: null, load: null, durationMs: null }; r.status = 'partial'; }),
+  };
+
+  for (const [name, record] of Object.entries(refused)) assert.equal((await storage.sessions.correct(record)).ok, false, name);
+  assert.deepEqual((await storage.sessions.get('a')).session, original);
 });

@@ -453,3 +453,66 @@ test('sets not done are not checked at Finish', () => {
 
   assert.deepEqual(SessionRules.missingEntries(active), []);
 });
+
+test('a done set marked not done loses its reps, load and set time, and status follows the 75% rule again', () => {
+  const result = SessionRules.correct(savedSession(), [{ exercise: 0, set: 0, done: false }], CORRECTED_AT, LIBRARY);
+
+  const expected = savedSession();
+  expected.exercises[0].sets[0] = { done: false, reps: null, load: null, durationMs: null };
+  expected.status = 'partial'; /* 3 of 5 sets done */
+  expected.updatedAt = '2026-11-29T09:00:00.000Z';
+  assert.deepEqual(result, { ok: true, changed: true, record: expected });
+});
+
+test('a set newly marked done takes its reps, a weight or band level, and a set time, and status follows', () => {
+  const undone = SessionRules.correct(savedSession(), [{ exercise: 0, set: 0, done: false }, { exercise: 0, set: 1, done: false }],
+    CORRECTED_AT, LIBRARY).record; /* 2 of 5 done: partial */
+
+  const weight = SessionRules.correct(undone, [{ exercise: 0, set: 3, done: true, reps: '6', weight: '115', time: '0:45' }], CORRECTED_AT, LIBRARY);
+  const band = SessionRules.correct(undone, [{ exercise: 0, set: 3, done: true, reps: '6', band: 'Light', time: '1:02:03' }], CORRECTED_AT, LIBRARY);
+  const seconds = SessionRules.correct(savedSession(), [{ exercise: 0, set: 3, done: true, reps: '4', weight: '0', time: '50' }], CORRECTED_AT, LIBRARY);
+
+  assert.deepEqual(weight.record.exercises[0].sets[3], { done: true, reps: 6, load: { type: 'weight', lb: 115 }, durationMs: 45000 });
+  assert.equal(weight.record.status, 'partial'); /* 3 of 5 */
+  assert.deepEqual(band.record.exercises[0].sets[3], { done: true, reps: 6, load: { type: 'band', level: 'Light' }, durationMs: 3723000 });
+  assert.equal(seconds.record.exercises[0].sets[3].durationMs, 50000);
+  assert.equal(seconds.record.status, 'completed'); /* 5 of 5 */
+  assert.equal(seconds.record.trainingMs, 3900000); /* training time stays as recorded */
+});
+
+test('a timed-out session below 75% stays abandoned when its done sets change', () => {
+  const timedOut = { ...savedSession(), endedBy: 'timeout' };
+  assert.equal(SessionRules.correct(timedOut, [{ exercise: 0, set: 0, done: false }], CORRECTED_AT, LIBRARY).record.status, 'abandoned');
+});
+
+test('a set newly marked done is refused without its reps, load or set time', () => {
+  assert.deepEqual(SessionRules.correct(savedSession(), [{ exercise: 0, set: 3, done: true }], CORRECTED_AT, LIBRARY).problems, [
+    { exercise: 0, set: 3, field: 'time', message: 'Enter the set time as minutes and seconds, like 1:30.' },
+    { exercise: 0, set: 3, field: 'reps', message: 'Reps must be a whole number, 0 or more.' },
+    { exercise: 0, set: 3, field: 'weight', message: 'Enter the weight in lb.' },
+  ]);
+  for (const time of ['0:00', '0', '1:60', '1:5', '-1:00', 'soon', '']) {
+    assert.equal(problemFor({ exercise: 0, set: 3, done: true, reps: '6', weight: '100', time }).field, 'time', `time ${JSON.stringify(time)}`);
+  }
+  assert.equal(problemFor({ exercise: 0, set: 3, done: true, reps: '6', weight: '100', band: 'Light', time: '1:00' }).field, 'band');
+});
+
+test('a set time can only be entered for a set newly marked done', () => {
+  assert.deepEqual(problemFor({ exercise: 0, set: 0, time: '1:00' }),
+    { exercise: 0, set: 0, field: 'time', message: 'Set times can’t be changed.' });
+});
+
+test('at least one set must stay done', () => {
+  const session = savedSession();
+  session.exercises = [session.exercises[1]];
+
+  assert.deepEqual(SessionRules.correct(session, [{ exercise: 0, set: 0, done: false }], CORRECTED_AT, LIBRARY).problems,
+    [{ exercise: null, set: null, field: 'set', message: 'At least one set must stay done. To remove the whole session, delete it.' }]);
+});
+
+test('without the library no set can be newly marked done, even when no set was done on that exercise', () => {
+  const session = savedSession();
+  session.exercises.push({ exerciseId: 'EX-0009', name: 'Cable Chop', target: { sets: 1, reps: 6 }, sets: [{ done: false, reps: null, load: null, durationMs: null }] });
+
+  assert.equal(SessionRules.correct(session, [{ exercise: 2, set: 0, done: true, reps: '6', time: '0:30' }], CORRECTED_AT, LIBRARY).problems[0].field, 'library');
+});

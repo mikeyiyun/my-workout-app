@@ -66,26 +66,37 @@
     };
   }
 
-  /* Whether corrected differs from stored only as a correction may: reps and load on done sets, without switching
-     between weight and band, and updatedAt. A deleted session can't be corrected. session.js checks each entry. */
   /* A deleted session: only its ID, updatedAt and deletedAt are left */
   function isMarker(record){ return !!record.deletedAt; }
 
+  /* Whether corrected differs from stored only as a correction may: which sets are done, reps, load and set time,
+     updatedAt, and status, but status only when which sets are done changes (session.js works it out).
+     A set done before and after keeps its set time, and can't switch between weight and band.
+     A set not done has no reps, load or set time, and at least one set stays done.
+     A deleted session can't be corrected. session.js checks each entry. */
   function onlyCorrected(stored, corrected){
     if(isMarker(stored)) return false;
     function fixed(record){
       var out = JSON.parse(JSON.stringify(record));
-      delete out.updatedAt;
+      delete out.updatedAt; delete out.status;
       (out.exercises || []).forEach(function(ex){
-        (ex.sets || []).forEach(function(set){
-          if(!set.done) return;
-          set.loadKind = set.load && set.load.type === 'band' ? 'band' : 'weight';
-          delete set.reps; delete set.load;
-        });
+        (ex.sets || []).forEach(function(set){ delete set.done; delete set.reps; delete set.load; delete set.durationMs; });
       });
       return out;
     }
-    return same(fixed(stored), fixed(corrected));
+    if(!same(fixed(stored), fixed(corrected))) return false;
+    function loadKind(set){ return set.load && set.load.type === 'band' ? 'band' : 'weight'; }
+    var doneChanged = false, anyDone = false;
+    var setsOk = (stored.exercises || []).every(function(ex, i){
+      return ex.sets.every(function(before, j){
+        var after = corrected.exercises[i].sets[j];
+        if(!!before.done !== !!after.done) doneChanged = true;
+        if(!after.done) return after.reps == null && after.load == null && after.durationMs == null;
+        anyDone = true;
+        return !before.done || (before.durationMs === after.durationMs && loadKind(before) === loadKind(after));
+      });
+    });
+    return setsOk && anyDone && (doneChanged || stored.status === corrected.status);
   }
   function same(a, b){
     if(a === b) return true;
