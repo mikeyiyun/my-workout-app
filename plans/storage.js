@@ -39,14 +39,39 @@
     }
 
     return { saveActiveSession: saveActiveSession, loadActiveSession: loadActiveSession, previewOn: previewOn, setPreview: setPreview,
-      sessions: sessionsApi(options.sessions) };
+      sessions: sessionsApi(options.sessions, unsavedSessions(local)) };
+  }
+
+  /* Ended sessions waiting to be saved to History, keyed by session ID, in localStorage: synchronous,
+     so a session is stored even if the page closes while the History save is still going. */
+  var UNSAVED_KEY = 'workout:unsaved-sessions';
+  function unsavedSessions(local){
+    function read(){
+      try{
+        var all = JSON.parse(local.getItem(UNSAVED_KEY));
+        return all && typeof all === 'object' ? all : {};
+      }catch(e){ return {}; }
+    }
+    function write(all){
+      try{
+        if(Object.keys(all).length) local.setItem(UNSAVED_KEY, JSON.stringify(all));
+        else local.removeItem(UNSAVED_KEY);
+        return true;
+      }catch(e){ return false; }
+    }
+    return {
+      store: function(record){ var all = read(); all[record.id] = record; return write(all); },
+      release: function(id){ var all = read(); delete all[id]; write(all); },
+      all: function(){ var all = read(); return Object.keys(all).map(function(id){ return all[id]; }); }
+    };
   }
 
   /* Sessions in the history: asynchronous. Every operation resolves with ok true or false and never rejects,
      so the app never says something was saved unless it was.
      store: { insert(record) -> Promise<true if added, false if that ID was already there>, getAll() -> Promise<records> },
-     or null if there is no session store on this device. */
-  function sessionsApi(store){
+     or null if there is no session store on this device.
+     unsaved: ended sessions waiting to be saved (unsavedSessions). */
+  function sessionsApi(store, unsaved){
     function failed(error){ return { ok: false, error: error }; }
     function attempt(work){
       if(!store) return Promise.resolve(failed(new Error('No session store on this device')));
@@ -67,7 +92,39 @@
         });
       });
     }
-    return { add: add, list: list };
+    /* Saves a session that has ended. It is stored on the device first and let go only once it is in History,
+       so a failed save loses nothing. stored: whether it is still on the device, waiting to be saved.
+       With no session store on the device at all, History can never be saved, so it is not stored: unavailable is true. */
+    function save(record){
+      if(!store) return add(record).then(function(result){ result.stored = false; result.unavailable = true; return result; });
+      var storedNow = unsaved.store(record);
+      return add(record).then(function(result){
+        if(result.ok) unsaved.release(record.id);
+        result.stored = !result.ok && storedNow;
+        return result;
+      });
+    }
+    /* Tries again to save every unsaved session, one at a time. waiting: how many are still unsaved. */
+    function saveUnsaved(){
+      var saved = 0;
+      return unsaved.all().reduce(function(done, record){
+        return done.then(function(){
+          return add(record).then(function(result){
+            if(result.ok){ unsaved.release(record.id); saved++; }
+          });
+        });
+      }, Promise.resolve()).then(function(){
+        var waiting = unsaved.all().length;
+        return { ok: waiting === 0, saved: saved, waiting: waiting };
+      });
+    }
+    /* Whether History can be saved on this device: there is a session store and it opens */
+    function available(){
+      return attempt(function(){
+        return Promise.resolve(store.open && store.open()).then(function(){ return { ok: true }; });
+      });
+    }
+    return { add: add, list: list, save: save, saveUnsaved: saveUnsaved, available: available };
   }
 
   /* An in-memory session store, for tests. Records are copied in and out, as IndexedDB does. */
@@ -111,6 +168,7 @@
       });
     }
     return {
+      open: open,
       insert: function(record){
         return run('readwrite', function(os, done){
           var req = os.add(record); /* add, not put: fails if the ID is already there */

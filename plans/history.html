@@ -14,6 +14,7 @@
   <div id="resume" class="resume" hidden></div>
   <a href="./">← All plans and exercises</a>
   <h1>History</h1>
+  <p class="notice problem" data-history-problem role="alert" hidden></p>
   <div id="history" aria-live="polite"><p class="muted">Loading…</p></div>
   <template id="emptyState">
     <section class="card empty-state">
@@ -37,7 +38,7 @@
 <script src="storage.js"></script>
 <script src="session.js"></script>
 <script src="preview.js"></script>
-<script>WorkoutPreview.page();</script>
+<script>var pagePreview = WorkoutPreview.page();</script>
 <script>
 /* The History list: sessions newest first, read from this device */
 (function(){
@@ -75,7 +76,7 @@
     });
   }
   if(!storage.previewOn()){ show('previewOff'); return; }
-  storage.sessions.list().then(function(result){
+  pagePreview.unsavedRetried.then(storage.sessions.list).then(function(result){ /* after unsaved sessions are retried, so they show */
     if(result.ok) render(result.sessions);
     else { console.error('Reading History failed', result.error); show('readError'); }
   });

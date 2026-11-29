@@ -127,3 +127,95 @@ test('a refused or failed storage request is treated as normal', async () => {
     assert.equal(preview.isOn(), true);
   }
 });
+
+/* History messages every app page shows after trying again to save unsaved sessions */
+
+function sessionRecord(id) {
+  return { formatVersion: 1, id, startedAt: '2026-11-28T18:05:00.000Z', exercises: [] };
+}
+
+/* A device whose session store fails until it is told to work */
+function deviceWithUnsavedSession(previewOn) {
+  const local = memoryLocal();
+  const store = WorkoutStorage.memorySessions();
+  let working = false;
+  const sessions = {
+    insert: (record) => (working ? store.insert(record) : Promise.reject(new Error('disk full'))),
+    getAll: () => store.getAll(),
+  };
+  const open = () => WorkoutStorage.create({ local, sessions });
+  open().setPreview(previewOn);
+  return {
+    keep: (id = 'a') => open().sessions.save(sessionRecord(id)),
+    startWorking: () => { working = true; },
+    preview: () => WorkoutPreview.create({ storage: open() }),
+    list: () => open().sessions.list(),
+  };
+}
+
+test('a session still waiting to be saved is reported on the next open', async () => {
+  const device = deviceWithUnsavedSession(true);
+  await device.keep();
+
+  assert.deepEqual(await device.preview().saveUnsavedSessions(), {
+    problem: true,
+    message: '1 session couldn’t be saved to History yet. It’s stored on this device, and saving will be tried again next time you open the app.',
+  });
+});
+
+test('once saving works, an unsaved session is saved and nothing is said', async () => {
+  const device = deviceWithUnsavedSession(true);
+  await device.keep();
+  device.startWorking();
+
+  assert.deepEqual(await device.preview().saveUnsavedSessions(), { problem: false, message: '' });
+  assert.deepEqual((await device.list()).sessions.map((s) => s.id), ['a']);
+});
+
+test('with the preview off, an unsaved session is still saved, and nothing is said either way', async () => {
+  const device = deviceWithUnsavedSession(false);
+  await device.keep();
+
+  assert.deepEqual(await device.preview().saveUnsavedSessions(), { problem: false, message: '' });
+  device.startWorking();
+  assert.deepEqual(await device.preview().saveUnsavedSessions(), { problem: false, message: '' });
+  assert.deepEqual((await device.list()).sessions.map((s) => s.id), ['a']);
+});
+
+test('with no history storage on the device, the page says history can’t be saved', async () => {
+  const storage = WorkoutStorage.create({ local: memoryLocal() }); /* no session store */
+  storage.setPreview(true);
+
+  assert.deepEqual(await WorkoutPreview.create({ storage }).saveUnsavedSessions(), {
+    problem: true,
+    message: 'History can’t be saved on this device. Your workouts still work, but sessions won’t be added to History.',
+  });
+});
+
+test('with the preview off, missing history storage isn’t mentioned', async () => {
+  const storage = WorkoutStorage.create({ local: memoryLocal() });
+
+  assert.deepEqual(await WorkoutPreview.create({ storage }).saveUnsavedSessions(), { problem: false, message: '' });
+});
+
+test('several sessions waiting are counted in the message', async () => {
+  const device = deviceWithUnsavedSession(true);
+  await device.keep('a');
+  await device.keep('b');
+
+  assert.equal((await device.preview().saveUnsavedSessions()).message,
+    '2 sessions couldn’t be saved to History yet. They’re stored on this device, and saving will be tried again next time you open the app.');
+});
+
+test('with the preview off and nothing unsaved, History storage is not opened, so no database is created', async () => {
+  let opened = 0;
+  const sessions = { ...WorkoutStorage.memorySessions(), open: () => { opened++; return Promise.resolve(); } };
+  const storage = WorkoutStorage.create({ local: memoryLocal(), sessions });
+
+  await WorkoutPreview.create({ storage }).saveUnsavedSessions();
+  assert.equal(opened, 0);
+
+  storage.setPreview(true);
+  await WorkoutPreview.create({ storage }).saveUnsavedSessions();
+  assert.equal(opened, 1);
+});

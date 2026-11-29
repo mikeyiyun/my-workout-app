@@ -47,11 +47,29 @@
       return result;
     }
 
-    return { isOn: storage.previewOn, applyAddress: applyAddress, tap: tap };
+    /* Tries again to save sessions left unsaved by a failed save, with the preview on or off,
+       and resolves with what the page should say: { problem, message }, message '' when there is nothing to say.
+       History storage is checked only with the preview on, so with it off no History database is created. */
+    function saveUnsavedSessions(){
+      return storage.sessions.saveUnsaved().then(function(result){
+        if(!storage.previewOn()) return { problem: false, message: '' };
+        return storage.sessions.available().then(function(available){
+          if(!available.ok) return { problem: true, message: 'History can’t be saved on this device. Your workouts still work, but sessions won’t be added to History.' };
+          if(!result.waiting) return { problem: false, message: '' };
+          var one = result.waiting === 1;
+          return { problem: true, message: (one ? '1 session' : result.waiting + ' sessions')
+            + ' couldn’t be saved to History yet. ' + (one ? 'It’s' : 'They’re')
+            + ' stored on this device, and saving will be tried again next time you open the app.' };
+        });
+      });
+    }
+
+    return { isOn: storage.previewOn, applyAddress: applyAddress, tap: tap, saveUnsavedSessions: saveUnsavedSessions };
   }
 
-  /* Every app page calls this once, after storage.js has loaded and after its History links.
-     It applies ?preview=… from the address and shows the links marked data-history-link when the preview is on. */
+  /* Every app page calls this once, after storage.js has loaded and after its History links and problem note.
+     It applies ?preview=… from the address, shows the links marked data-history-link when the preview is on,
+     and tries again to save unsaved sessions. */
   function page(){
     var persist = null;
     try{
@@ -64,6 +82,14 @@
       Array.prototype.forEach.call(document.querySelectorAll('[data-history-link]'), function(link){ link.hidden = !on; });
     };
     preview.showLinks();
+    /* Sessions left unsaved by a failed save are tried again on every open; problems show in [data-history-problem].
+       unsavedRetried resolves once that try is over, so the History list can include what it saved. */
+    preview.unsavedRetried = preview.saveUnsavedSessions().then(function(result){
+      Array.prototype.forEach.call(document.querySelectorAll('[data-history-problem]'), function(note){
+        note.textContent = result.message;
+        note.hidden = !result.message;
+      });
+    });
     return preview;
   }
 

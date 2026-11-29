@@ -20,6 +20,7 @@ h3{margin:0;font-size:1.15rem;line-height:1.2}
 #heading{touch-action:manipulation} /* quick repeated taps must not zoom the page */
 .notice{margin:8px 0;padding:10px 14px;border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:10px;background:var(--surface);font-weight:600}
 .notice:empty{display:none}
+.notice.problem{border-left-color:var(--problem)}
 /* History */
 /* The main action, styled like the workout page's Start Workout button */
 .big-btn{display:flex;flex-direction:column;align-items:center;justify-content:center;width:100%;max-width:420px;min-height:54px;padding:8px 18px;border-radius:999px;background:var(--accent);color:var(--accent-ink);font-size:1.15rem;font-weight:800;line-height:1.2;text-decoration:none}

@@ -255,6 +255,7 @@
     <li data-stage="workout">2. Workout</li>
     <li data-stage="summary">3. Summary</li>
   </ol>
+  <p class="history-note problem" data-history-problem role="alert" hidden></p>
 
   <!-- ================= PAGE 1: PLAN ================= -->
   <main id="page-plan" data-page="plan">
@@ -1171,7 +1172,9 @@ function startApp(plan){
       else if(!keepInHistory) text = 'Not saved to History: this session ended before the history preview was turned on.';
       else if(!historySave) text = 'Saving to History…';
       else if(historySave.ok) text = 'Saved to History on this device.';
-      else { text = 'This session couldn’t be saved to History. It’s kept here for now.'; problem = true; }
+      else if(historySave.unavailable){ text = 'History can’t be saved on this device, so this session isn’t in History.'; problem = true; }
+      else if(historySave.stored){ text = 'This session couldn’t be saved to History yet. It’s stored on this device, and saving will be tried again next time you open the app.'; problem = true; }
+      else { text = 'This session couldn’t be saved to History, and this device couldn’t keep it either.'; problem = true; }
     }
     note.textContent = text;
     note.classList.toggle('problem', problem);
@@ -1213,8 +1216,9 @@ function startApp(plan){
     if(window.confirm(question)) resetAll();
   });
   /* The Summary's button clears the finished workout and goes back to the home page (the main menu).
-     It keeps the saved session. A session meant for History is cleared only once it is there,
-     or once the person chooses to discard it, so a device that can't save never leaves them stuck on the Summary. */
+     A session meant for History is cleared only once it is in History or stored on the device to be saved later.
+     With no History storage on the device it can never be saved, as the Summary says, so it is cleared without asking.
+     Otherwise, if it can be neither saved nor stored, it asks before discarding, so the person is never stuck. */
   function clearAndGoHome(){
     resetAll(); saveWorkout();
     location.replace('../');
@@ -1225,7 +1229,7 @@ function startApp(plan){
     btn.disabled = true;
     recordSession().then(function(result){
       btn.disabled = false;
-      if(!result.ok && !window.confirm('This session couldn’t be saved to History. Leave anyway? The session will be lost.')) return;
+      if(!result.ok && !result.stored && !result.unavailable && !window.confirm('This session couldn’t be saved to History, and this device couldn’t store it. Leave anyway? The session will be lost.')) return;
       clearAndGoHome();
     });
   });
@@ -1349,7 +1353,7 @@ function startApp(plan){
     var record = SessionRules.endedSession(snapshot());
     if(!record) return Promise.resolve({ ok: true, added: false });
     historySave = null; renderHistoryNote(false);
-    return storage.sessions.add(record).then(function(result){
+    return storage.sessions.save(record).then(function(result){ /* stored on the device until it is in History */
       historySave = result;
       if(!result.ok) console.error('Saving the session to History failed', result.error);
       renderHistoryNote(false);

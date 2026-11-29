@@ -175,13 +175,103 @@ test('with no session store at all, adding and listing report failure and nothin
   assert.equal((await storage.sessions.list()).ok, false);
 });
 
-test('every storage name starts with "workout"', () => {
+/* A session store that fails until it is told to work, like a device that is full or busy */
+function flakySessions() {
+  const store = WorkoutStorage.memorySessions();
+  let working = false;
+  return {
+    insert: (record) => (working ? store.insert(record) : Promise.reject(new Error('disk full'))),
+    getAll: () => (working ? store.getAll() : Promise.reject(new Error('cannot read'))),
+    startWorking: () => { working = true; },
+  };
+}
+
+test('a failed save stores the session on the device, and the next open saves it exactly once', async () => {
   const local = memoryLocal();
-  const storage = WorkoutStorage.create({ local });
+  const store = flakySessions();
+  const session = sessionRecord('a', '2026-11-28T18:05:00.000Z');
+
+  const saved = await WorkoutStorage.create({ local, sessions: store }).sessions.save(session);
+  assert.equal(saved.ok, false);
+  assert.equal(saved.stored, true);
+
+  store.startWorking();
+  const reopened = WorkoutStorage.create({ local, sessions: store });
+  assert.deepEqual(await reopened.sessions.saveUnsaved(), { ok: true, saved: 1, waiting: 0 });
+  assert.deepEqual(await reopened.sessions.saveUnsaved(), { ok: true, saved: 0, waiting: 0 });
+  assert.deepEqual((await reopened.sessions.list()).sessions, [session]);
+});
+
+test('a save that works leaves nothing waiting to be saved', async () => {
+  const storage = withSessions();
+
+  const saved = await storage.sessions.save(sessionRecord('a', '2026-11-28T18:05:00.000Z'));
+
+  assert.deepEqual(saved, { ok: true, added: true, stored: false });
+  assert.deepEqual(await storage.sessions.saveUnsaved(), { ok: true, saved: 0, waiting: 0 });
+});
+
+test('a session that can be neither saved nor stored is reported as not stored', async () => {
+  const local = memoryLocal();
+  local.setItem = () => { throw new Error('QuotaExceededError'); };
+  const storage = WorkoutStorage.create({ local, sessions: flakySessions() });
+
+  const saved = await storage.sessions.save(sessionRecord('a', '2026-11-28T18:05:00.000Z'));
+
+  assert.equal(saved.ok, false);
+  assert.equal(saved.stored, false);
+});
+
+test('unsaved sessions stay stored while saving keeps failing', async () => {
+  const local = memoryLocal();
+  const store = flakySessions();
+  await WorkoutStorage.create({ local, sessions: store }).sessions.save(sessionRecord('a', '2026-11-28T18:05:00.000Z'));
+  await WorkoutStorage.create({ local, sessions: store }).sessions.save(sessionRecord('b', '2026-11-28T20:05:00.000Z'));
+
+  assert.deepEqual(await WorkoutStorage.create({ local, sessions: store }).sessions.saveUnsaved(), { ok: false, saved: 0, waiting: 2 });
+  assert.deepEqual(await WorkoutStorage.create({ local }).sessions.saveUnsaved(), { ok: false, saved: 0, waiting: 2 });
+});
+
+test('an unsaved session that reached History before is not added twice', async () => {
+  const local = memoryLocal();
+  const store = flakySessions();
+  const session = sessionRecord('a', '2026-11-28T18:05:00.000Z');
+  await WorkoutStorage.create({ local, sessions: store }).sessions.save(session);
+  store.startWorking();
+  const reopened = WorkoutStorage.create({ local, sessions: store });
+  await reopened.sessions.add(session); /* another tab saved it first */
+
+  assert.deepEqual(await reopened.sessions.saveUnsaved(), { ok: true, saved: 1, waiting: 0 });
+  assert.equal((await reopened.sessions.list()).sessions.length, 1);
+});
+
+test('with no session store on the device, an ended session is reported as unavailable and not stored', async () => {
+  const storage = WorkoutStorage.create({ local: memoryLocal() });
+
+  const saved = await storage.sessions.save(sessionRecord('a', '2026-11-28T18:05:00.000Z'));
+
+  assert.equal(saved.ok, false);
+  assert.equal(saved.unavailable, true);
+  assert.equal(saved.stored, false);
+  assert.deepEqual(await storage.sessions.saveUnsaved(), { ok: true, saved: 0, waiting: 0 });
+});
+
+test('history storage reports whether it can be used on this device', async () => {
+  const cannotOpen = { ...WorkoutStorage.memorySessions(), open: () => Promise.reject(new Error('blocked')) };
+
+  assert.deepEqual(await withSessions().sessions.available(), { ok: true });
+  assert.equal((await WorkoutStorage.create({ local: memoryLocal() }).sessions.available()).ok, false);
+  assert.equal((await WorkoutStorage.create({ local: memoryLocal(), sessions: cannotOpen }).sessions.available()).ok, false);
+});
+
+test('every storage name starts with "workout"', async () => {
+  const local = memoryLocal();
+  const storage = WorkoutStorage.create({ local, sessions: flakySessions() });
 
   storage.saveActiveSession('tennis-fullbody', { savedAt: NOW });
   storage.setPreview(true);
+  await storage.sessions.save(sessionRecord('a', '2026-11-28T18:05:00.000Z')); /* fails, so it is stored */
 
-  assert.ok(local.keys().length >= 2);
+  assert.ok(local.keys().length >= 3);
   for (const key of local.keys()) assert.match(key, /^workout/);
 });
