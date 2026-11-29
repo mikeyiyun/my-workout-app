@@ -697,6 +697,7 @@ function startApp(plan){
       buildSummary();
     }
     if(name === currentPage) return;
+    if(currentPage === 'workout' && !confirmLeave()){ history.pushState(null, '', '#workout'); return; } /* Back gesture, cancelled */
     var first = currentPage === null;
     currentPage = name;
     document.querySelectorAll('[data-page]').forEach(function(p){ p.hidden = p.getAttribute('data-page') !== name; });
@@ -719,7 +720,20 @@ function startApp(plan){
     if(workoutState === 'idle'){ startClock(); runPhase(phases[0]); } /* warm-up starts with the workout */
     go('workout');
   });
-  document.getElementById('backToPlan').addEventListener('click', function(){ go('plan'); });
+  /* Leaving the workout while its clock runs: ask first, then pause the clock as the Pause button does */
+  function confirmLeave(){
+    if(workoutState !== 'running') return true;
+    if(!window.confirm('Leave the workout? The workout clock will be paused. Your sets are kept.')) return false;
+    pauseWorkoutClock();
+    return true;
+  }
+  document.getElementById('backToPlan').addEventListener('click', function(){ if(confirmLeave()) go('plan'); });
+  /* Links that leave this page, such as History or home. Links that open a new tab don't leave. */
+  document.addEventListener('click', function(e){
+    var link = e.target.closest && e.target.closest('a[href]');
+    if(!link || link.target === '_blank' || link.getAttribute('href').charAt(0) === '#') return;
+    if(!confirmLeave()) e.preventDefault();
+  }, true);
   function confirmFinish(){
     if(window.confirm('Finish the workout and see your summary?')) endWorkout();
   }
