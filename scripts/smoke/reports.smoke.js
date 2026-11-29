@@ -1,0 +1,186 @@
+/* Smoke test: Reports on the real History page, in headless Chromium.
+   The Sessions / Reports switch, the date range (this month by default, the others, custom dates), the totals,
+   the matching sessions opening their details and coming back, a deletion showing in the totals, and the preview off.
+   Usage (from scripts/smoke): npm run setup once, then npm test. Exits 1 on the first failure.
+   Checks there is no sideways scroll at phone width, in light and dark; with SHOTS=<folder>, also saves screenshots there. */
+const { chromium } = require('playwright');
+const assert = require('node:assert/strict');
+const { spawn } = require('node:child_process');
+const path = require('node:path');
+
+const TIME_ZONE = 'America/New_York';
+const NOW = new Date('2026-11-29T15:30:00.000Z'); /* Sunday 29 November 2026 in New York */
+
+function serve() {
+  const server = spawn('python3', ['-u', '-m', 'http.server', '0', '--bind', '127.0.0.1',
+    '--directory', path.join(__dirname, '..', '..', 'app')]);
+  return new Promise((resolve, reject) => {
+    server.on('error', reject);
+    server.stdout.on('data', (chunk) => {
+      const port = /port (\d+)/.exec(String(chunk));
+      if (port) resolve({ base: `http://localhost:${port[1]}/`, stop: () => server.kill() });
+    });
+  });
+}
+
+/* sets: [reps, load] for each done set */
+function session(id, localDate, status, trainingMs, sets) {
+  const startedAt = localDate + 'T18:05:00.000Z';
+  return {
+    formatVersion: 1, id, planId: 'PL-0001', planTitle: 'Pro Tennis Gym Workout',
+    startedAt, endedAt: startedAt, timeZone: TIME_ZONE, localDate, endedBy: status === 'abandoned' ? 'timeout' : 'finish', status,
+    trainingMs, warmupMs: 0, cooldownMs: 0,
+    exercises: [{ exerciseId: 'EX-0001', name: 'Barbell Back Squat', target: { sets: 3, reps: 6 },
+      sets: sets.map(([reps, load]) => ({ done: true, reps, load, durationMs: 30000 })) }],
+    updatedAt: startedAt, deletedAt: null,
+  };
+}
+const lb = (n) => ({ type: 'weight', lb: n });
+/* This week (23–29 November): sun and wed. This month adds nov-2. October holds oct. */
+const SESSIONS = [
+  session('sun', '2026-11-29', 'completed', 3600000, [[6, lb(135)], [6, lb(135)], [6, lb(135)]]), /* 2430 lb */
+  session('wed', '2026-11-25', 'abandoned', 1500000, [[10, { type: 'band', level: 'Medium' }]]),
+  session('nov-2', '2026-11-02', 'partial', 2400000, [[5, lb(100)]]), /* 500 lb */
+  session('oct', '2026-10-31', 'completed', 4000000, [[6, lb(100)]]), /* 600 lb */
+];
+
+async function main() {
+  const { base, stop } = await serve();
+  const browser = await chromium.launch();
+  const results = [];
+  async function check(name, run) {
+    try { await run(); results.push(`✓ ${name}`); }
+    catch (e) { results.push(`✖ ${name}\n  ${e.message.split('\n').join('\n  ')}`); }
+  }
+  const putRecords = (page, list) => page.evaluate((list) => new Promise((resolve) => {
+    const open = indexedDB.open('workout-history', 1);
+    open.onupgradeneeded = () => open.result.createObjectStore('sessions', { keyPath: 'id' });
+    open.onsuccess = () => {
+      const tx = open.result.transaction('sessions', 'readwrite');
+      list.forEach((r) => tx.objectStore('sessions').put(r));
+      tx.oncomplete = () => { open.result.close(); resolve(); };
+    };
+  }), list);
+
+  async function device({ preview = 'history', colorScheme = 'light' } = {}) {
+    const context = await browser.newContext({ locale: 'en-US', timezoneId: TIME_ZONE, viewport: { width: 375, height: 800 }, colorScheme });
+    const page = await context.newPage();
+    page.on('pageerror', (e) => { throw e; });
+    await page.clock.setFixedTime(NOW);
+    await page.goto(base + 'library/plans.json'); /* same origin, no app script running */
+    await page.evaluate((preview) => { if (preview) localStorage.setItem('workout:preview', preview); }, preview);
+    await putRecords(page, SESSIONS);
+    await page.goto(base + 'history.html');
+    return { context, page };
+  }
+  const totals = (page) => page.locator('.report-totals').innerText();
+  const listed = (page) => page.locator('#history .session-list h3').allInnerTexts();
+  const reports = async (page) => {
+    await page.getByRole('link', { name: 'Reports' }).click();
+    await page.locator('.report-totals').waitFor();
+  };
+
+  await check('History has a Sessions / Reports switch, with Sessions the list as before', async () => {
+    const { context, page } = await device();
+    await page.getByRole('button', { name: 'Download backup' }).waitFor();
+    assert.equal(await page.getByRole('link', { name: 'Sessions' }).getAttribute('aria-current'), 'page');
+    assert.equal((await listed(page)).length, 4);
+    await reports(page);
+    assert.equal(await page.getByRole('link', { name: 'Reports' }).getAttribute('aria-current'), 'page');
+    assert.equal(await page.getByRole('button', { name: 'Download backup' }).count(), 0, 'Backup stays on Sessions');
+    await page.getByRole('link', { name: 'Sessions' }).click();
+    await page.getByRole('button', { name: 'Download backup' }).waitFor();
+    await context.close();
+  });
+
+  await check('Reports opens on this month, with its totals and the volume note, and its sessions listed', async () => {
+    const { context, page } = await device();
+    await reports(page);
+    assert.equal(await page.getByLabel('Show').inputValue(), 'month');
+    assert.match(await page.locator('#totalsHeading').innerText(), /^Nov 1 – Nov 30, 2026$/);
+    const text = await totals(page);
+    assert.match(text, /SESSIONS\s+3\s+1 completed · 2 partial/i);
+    assert.match(text, /SETS DONE\s+5/i);
+    assert.match(text, /REPS\s+33/i);
+    assert.match(text, /VOLUME\s+2,930 lb/i);
+    assert.match(text, /Band sets and sets with no weight aren’t included: 1 band set left out\./);
+    assert.match(text, /TRAINING TIME\s+2 h 05 min/i);
+    assert.deepEqual((await listed(page)).map((t) => t.split(' · ')[0]), ['Sun, Nov 29, 2026', 'Wed, Nov 25, 2026', 'Mon, Nov 2, 2026']);
+    await context.close();
+  });
+
+  await check('this week starts on Monday; all time holds everything; an empty range says so', async () => {
+    const { context, page } = await device();
+    await reports(page);
+    await page.getByLabel('Show').selectOption('week');
+    assert.match(await page.locator('#totalsHeading').innerText(), /^Nov 23 – Nov 29, 2026$/);
+    assert.match(await totals(page), /SESSIONS\s+2/i);
+    await page.getByLabel('Show').selectOption('all');
+    assert.equal(await page.locator('#totalsHeading').innerText(), 'All time');
+    assert.match(await totals(page), /SESSIONS\s+4/i);
+    await page.getByLabel('Show').selectOption('custom');
+    assert.equal(await page.getByLabel('From').inputValue(), '2026-11-01', 'custom dates start as this month after all time');
+    await page.getByLabel('From').fill('2026-10-01');
+    await page.getByLabel('To (included)').fill('2026-10-31');
+    assert.match(await totals(page), /SESSIONS\s+1/i);
+    assert.match(await totals(page), /VOLUME\s+600 lb/i);
+    await page.getByLabel('From').fill('2026-09-01');
+    await page.getByLabel('To (included)').fill('2026-09-30');
+    await page.getByRole('heading', { name: 'No sessions in this range' }).waitFor();
+    await page.getByLabel('From').fill('2026-10-05');
+    await page.getByLabel('To (included)').fill('2026-10-01');
+    assert.match(await page.locator('#history .notice.problem').innerText(), /start date is after the end date/);
+    await context.close();
+  });
+
+  await check('a listed session opens its details, Back returns to Reports with the same range, and a deletion shows in the totals', async () => {
+    const { context, page } = await device();
+    await reports(page);
+    await page.getByLabel('Show').selectOption('week');
+    await page.locator('.session-list a').first().click();
+    await page.getByRole('heading', { name: 'Session', exact: true }).waitFor();
+    assert.ok(await page.locator('#viewSwitch').isHidden(), 'no switch on a session’s details');
+    await page.getByRole('link', { name: '← History' }).click();
+    await page.locator('.report-totals').waitFor();
+    assert.ok(page.url().endsWith('#reports'));
+    assert.equal(await page.getByLabel('Show').inputValue(), 'week');
+    await page.locator('.session-list a').first().click();
+    await page.getByRole('button', { name: 'Delete session' }).click();
+    await page.getByRole('button', { name: 'Delete', exact: true }).click();
+    await page.getByText('Session deleted.').waitFor();
+    assert.ok(page.url().endsWith('#reports'));
+    assert.match(await totals(page), /SESSIONS\s+1\s+0 completed · 1 partial/i);
+    await context.close();
+  });
+
+  await check('with the preview off, there is no switch and no Reports', async () => {
+    const { context, page } = await device({ preview: null });
+    await page.getByRole('heading', { name: 'History is turned off' }).waitFor();
+    assert.ok(await page.locator('#viewSwitch').isHidden());
+    await page.goto(base + 'history.html#reports');
+    await page.getByRole('heading', { name: 'History is turned off' }).waitFor();
+    assert.equal(await page.locator('.report-totals').count(), 0);
+    await context.close();
+  });
+
+  for (const colorScheme of ['light', 'dark']) {
+    await check(`no sideways scroll at phone widths (${colorScheme})`, async () => {
+      const { context, page } = await device({ colorScheme });
+      await reports(page);
+      for (const width of [320, 340, 365, 375, 414]) {
+        await page.setViewportSize({ width, height: 800 });
+        assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `sideways scroll at ${width}px`);
+      }
+      await page.setViewportSize({ width: 375, height: 800 });
+      if (process.env.SHOTS) await page.screenshot({ path: path.join(process.env.SHOTS, `reports-${colorScheme}.png`), fullPage: true });
+      await context.close();
+    });
+  }
+
+  await browser.close();
+  stop();
+  console.log(results.join('\n'));
+  if (results.some((r) => r.startsWith('✖'))) process.exit(1);
+}
+
+main().catch((e) => { console.error(e); process.exit(1); });

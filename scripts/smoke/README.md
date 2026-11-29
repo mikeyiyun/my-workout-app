@@ -29,3 +29,8 @@ Restore merges a file into History (added, updated, deleted, moved to the curren
 the same file again changes nothing; and a backup downloaded, then restored after clearing site storage, brings every
 session and deletion marker back, while an invalid file changes nothing.
 A session deleted here stays deleted unless Bring back deleted sessions is ticked, and then comes back and is listed.
+
+`reports.smoke.js` checks Reports on History: the Sessions / Reports switch, this month by default, this week from
+Monday, all time and custom dates (an empty range, and a start after the end), the totals and volume note, a listed
+session opening and Back returning to Reports with the same range, a deletion showing in the totals, and the preview off.
+It checks there is no sideways scroll at phone widths in light and dark; with `SHOTS=<folder>` it also saves screenshots.
