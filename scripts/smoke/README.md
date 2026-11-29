@@ -1,0 +1,19 @@
+# Smoke tests
+
+Drive the real pages in headless Chromium, for what the unit tests in `tests/` can't reach: the page wiring.
+Not part of the site, and not run by `scripts/check.sh` or the publish workflow (they need no downloads).
+
+Once per machine, from this folder:
+
+```
+npm run setup
+```
+
+Then run them after changing a page:
+
+```
+npm test
+```
+
+`timeout.smoke.js` checks the 6-hour workout timeout: saving and clearing from History, resuming under 6 hours,
+a tab left open, which controls count as workout actions, and the preview off. It serves `plans/` itself on a free port.

@@ -18,10 +18,8 @@ jobs:
       url: ${{ steps.deploy.outputs.page_url }}
     steps:
       - uses: actions/checkout@v7
-      - name: Check the exercise library and plans
-        run: python3 scripts/build-catalog.py --check
-      - name: Run the tests
-        run: node --version && node --test tests/*.test.js
+      - name: Run every check (scripts/check.sh, the same as the pre-commit hook)
+        run: node --version && sh scripts/check.sh
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
         with:

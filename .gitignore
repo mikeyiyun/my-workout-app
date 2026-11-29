@@ -8,3 +8,5 @@
 !/scripts/
 !/tests/
 .DS_Store
+# The smoke test's browser driver (scripts/smoke), installed per machine
+node_modules/

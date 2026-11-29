@@ -1,0 +1,12 @@
+{
+  "name": "workout-app-smoke",
+  "private": true,
+  "description": "Drives the real pages in headless Chromium. Not part of the site; see README.md here.",
+  "scripts": {
+    "setup": "npm install && npx playwright install chromium",
+    "test": "node timeout.smoke.js"
+  },
+  "devDependencies": {
+    "playwright": "1.57.0"
+  }
+}
