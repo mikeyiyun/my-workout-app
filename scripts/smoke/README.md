@@ -23,4 +23,5 @@ a tab left open, which controls count as workout actions, and the preview off. I
 
 `backup.smoke.js` checks Download on History: the file's name and contents (a session and a deleted session, but
 no active session), an empty History, the share sheet where a normal download isn't possible, a cancelled share,
-neither download nor share, and the preview off.
+neither download nor share, and the preview off. It also checks a backup file chosen to restore: a file that
+can't be used is rejected with its reason shown as text, a valid one shows the counts, and Cancel leaves History as it was.

@@ -1,6 +1,8 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const WorkoutBackup = require('../app/backup.js');
+const SessionRules = require('../app/session.js');
+const WorkoutStorage = require('../app/storage.js');
 
 const SESSION = {
   formatVersion: 1, id: 'kept', planId: 'PL-0001', planTitle: 'Pro Tennis Gym Workout',
@@ -38,4 +40,178 @@ test('an empty history still makes a backup, with no sessions', () => {
   assert.deepEqual(JSON.parse(file.text), {
     type: 'workout-history-backup', backupVersion: 1, exportedAt: '2026-11-29T15:30:00.000Z', sessions: [],
   });
+});
+
+/* ---------- Checking a backup file before restoring ---------- */
+
+const fileOf = (sessions, top = {}) => JSON.stringify({ type: 'workout-history-backup', backupVersion: 1, exportedAt: '2026-11-29T15:30:00.000Z', sessions, ...top });
+
+test('a file that isn’t JSON is rejected, saying so', () => {
+  const result = WorkoutBackup.check('{ not json');
+
+  assert.equal(result.ok, false);
+  assert.match(result.reason, /isn’t a backup file/);
+});
+
+test('JSON that isn’t a workout history backup is rejected', () => {
+  for(const text of ['null', '[]', '"text"', JSON.stringify({ type: 'something-else', backupVersion: 1, sessions: [] }),
+    JSON.stringify({ type: 'workout-history-backup', backupVersion: 1 })]){
+    const result = WorkoutBackup.check(text);
+    assert.equal(result.ok, false, text);
+    assert.match(result.reason, /isn’t a workout history backup/, text);
+  }
+});
+
+test('a backup from a newer version of the app is rejected, saying to update', () => {
+  const result = WorkoutBackup.check(fileOf([], { backupVersion: 2 }));
+
+  assert.equal(result.ok, false);
+  assert.match(result.reason, /newer version of the app/);
+});
+
+test('a backup of sessions and deletion markers is accepted whole', () => {
+  const band = { ...SESSION, id: 'band', exercises: [{ exerciseId: 'EX-0007', name: 'Band Pull-Apart', target: { sets: 2, reps: 15 },
+    sets: [{ done: true, reps: 15, load: { type: 'band', level: 'Light' }, durationMs: null },
+      { done: false, reps: null, load: null, durationMs: null }] }] };
+
+  const result = WorkoutBackup.check(fileOf([SESSION, MARKER, band]));
+
+  assert.deepEqual(result, { ok: true, records: [SESSION, MARKER, band] });
+});
+
+test('an empty backup is accepted', () => {
+  assert.deepEqual(WorkoutBackup.check(fileOf([])), { ok: true, records: [] });
+});
+
+test('a backup of what this app records passes the check: finished and timed-out sessions, and deletion markers', async () => {
+  const row = (changes) => ({ reps: '6', weight: '', band: 'Medium', done: false, doneMode: null, start: null, dur: null, ...changes });
+  const started = Date.UTC(2026, 10, 28, 18, 5), ended = Date.UTC(2026, 10, 28, 19, 12);
+  const active = (id, state) => ({
+    id, planId: 'PL-0001', planTitle: 'Pro Tennis Gym Workout', startedAt: started, timeZone: 'America/New_York', localDate: '2026-11-28',
+    endedAt: ended, keepInHistory: true, savedAt: ended, lastActionAt: started, clock: { state, elapsed: 3900000, ended: state === 'finished' },
+    phases: [{ elapsed: 360000, on: false, done: true, shelved: false }, { elapsed: 0, on: false, done: false, shelved: false }],
+    steps: [
+      { id: 'EX-0001', name: 'Barbell Back Squat', target: { sets: 4, reps: 6 }, logsLoad: true, mode: 'weight', rows: [
+        row({ weight: '135', done: true, doneMode: 'weight', dur: 0, doneAt: { clock: 1000, at: started + 1000 } }),
+        row({ weight: 'abc', done: true, doneMode: 'weight' }), row({})] },
+      { id: 'EX-0007', name: 'Band Pull-Apart', target: { sets: 1, reps: 15 }, logsLoad: true, mode: 'band', rows: [
+        row({ reps: '15', band: 'Heavy', done: true, doneMode: 'band', dur: 30000, doneAt: { clock: 2000, at: started + 2000 } })] },
+      { id: 'EX-0002', name: 'Lateral Bound', target: { sets: 1, reps: 6 }, logsLoad: false, mode: 'weight', rows: [row({ done: true, dur: 20000 })] },
+    ],
+  });
+  const finished = SessionRules.endedSession(active('finished', 'finished'));
+  const timedOut = SessionRules.timedOutRecord(active('timed-out', 'running'));
+  const storage = WorkoutStorage.create({ local: null, sessions: WorkoutStorage.memorySessions() });
+  for(const record of [finished, timedOut, { ...finished, id: 'deleted' }]) assert.equal((await storage.sessions.add(record)).ok, true);
+  assert.equal((await storage.sessions.remove('deleted', '2026-11-29T10:00:00.000Z')).ok, true);
+  const exported = await storage.sessions.exportAll();
+
+  const result = WorkoutBackup.check(WorkoutBackup.build(exported.records, Date.UTC(2026, 10, 29, 15, 30), 'UTC').text);
+
+  assert.equal(result.ok, true, result.reason);
+  assert.equal(result.records.length, 3);
+});
+
+/* Each change makes one record invalid, so the whole file is rejected */
+const set0 = (changes) => ({ ...SESSION, exercises: [{ ...SESSION.exercises[0], sets: [{ ...SESSION.exercises[0].sets[0], ...changes }] }] });
+const INVALID = {
+  'a record that isn’t an object': 'session',
+  'another format version': { ...SESSION, formatVersion: 2 },
+  'no ID': { ...SESSION, id: undefined },
+  'an empty ID': { ...SESSION, id: '' },
+  'a plan ID that isn’t text': { ...SESSION, planId: 7 },
+  'a start that isn’t a time': { ...SESSION, startedAt: 'yesterday' },
+  'an updatedAt that isn’t a time': { ...SESSION, updatedAt: '2026-11-20' },
+  'a local date that isn’t a date': { ...SESSION, localDate: '20/11/2026' },
+  'an unknown way of ending': { ...SESSION, endedBy: 'quit' },
+  'an unknown status': { ...SESSION, status: 'great' },
+  'a negative training time': { ...SESSION, trainingMs: -1 },
+  'a session marked deleted but holding the session': { ...SESSION, deletedAt: '2026-11-22T09:00:00.000Z' },
+  'a field the record doesn’t have': { ...SESSION, notes: 'hi' },
+  'no exercises list': { ...SESSION, exercises: null },
+  'a target that isn’t numbers': { ...SESSION, exercises: [{ ...SESSION.exercises[0], target: { sets: '4', reps: 6 } }] },
+  'no set done': set0({ done: false, reps: null, load: null, durationMs: null }),
+  'a done set with reps that aren’t whole': set0({ reps: 6.5 }),
+  'a done set with an unknown load': set0({ load: { type: 'kettlebell', kg: 16 } }),
+  'a done set with a negative weight': set0({ load: { type: 'weight', lb: -5 } }),
+  'a done set with an unknown band level': set0({ load: { type: 'band', level: 'Extra heavy' } }),
+  'a done set with a negative set time': set0({ durationMs: -1000 }),
+  'a not-done set holding reps': { ...SESSION, exercises: [{ ...SESSION.exercises[0], sets: [SESSION.exercises[0].sets[0], { done: false, reps: 6, load: null, durationMs: null }] }] },
+  'a marker holding more than its ID and times': { ...MARKER, planId: 'PL-0001' },
+  'a marker with no deletion time': { ...MARKER, deletedAt: 'soon' },
+};
+for(const [what, record] of Object.entries(INVALID)){
+  test(`a file holding a record with ${what} is rejected whole`, () => {
+    const result = WorkoutBackup.check(fileOf([SESSION, record, MARKER]));
+
+    assert.equal(result.ok, false);
+    assert.match(result.reason, /^Entry 2 of 3 /);
+  });
+}
+
+test('a file with the same ID twice is rejected', () => {
+  const result = WorkoutBackup.check(fileOf([SESSION, { ...MARKER, id: SESSION.id }]));
+
+  assert.equal(result.ok, false);
+  assert.match(result.reason, /Entry 2 of 2 has the same ID as entry 1/);
+});
+
+
+/* ---------- What a restore would change ---------- */
+
+const at = (hour) => `2026-11-2${hour < 10 ? 5 : 6}T${String(hour % 10).padStart(2, '0')}:00:00.000Z`;
+const session = (id, updatedAt, changes = {}) => ({ ...SESSION, id, updatedAt, ...changes });
+const marker = (id, updatedAt) => ({ id, updatedAt, deletedAt: updatedAt });
+const MOVES = [{ from: 'tennis-fullbody', to: 'PL-0001' }];
+
+test('a new ID is added; for a matching ID the later updatedAt wins, and an equal one keeps what is here', () => {
+  const current = [session('older-here', at(1)), session('newer-here', at(5)), session('same', at(3)), session('to-delete', at(1)), session('untouched', at(1))];
+  const imported = [session('new', at(2)), session('older-here', at(4), { trainingMs: 1 }), session('newer-here', at(2), { trainingMs: 2 }),
+    session('same', at(3), { trainingMs: 3 }), marker('to-delete', at(6))];
+
+  const result = WorkoutBackup.compare(imported, current, MOVES);
+
+  assert.deepEqual(result.counts, { added: 1, updated: 1, deleted: 1, unchanged: 2 });
+  assert.deepEqual(result.writes, [imported[0], imported[1], imported[4]]);
+});
+
+test('restoring the same file again changes nothing', () => {
+  const records = [session('a', at(1)), marker('b', at(2))];
+
+  const result = WorkoutBackup.compare(records, records, MOVES);
+
+  assert.deepEqual(result, { counts: { added: 0, updated: 0, deleted: 0, unchanged: 2 }, writes: [] });
+});
+
+test('a session deleted here after the backup was made stays deleted', () => {
+  const result = WorkoutBackup.compare([session('a', at(1))], [marker('a', at(2))], MOVES);
+
+  assert.deepEqual(result, { counts: { added: 0, updated: 0, deleted: 0, unchanged: 1 }, writes: [] });
+});
+
+test('a session that wins over one deleted here comes back, and counts as updated', () => {
+  const corrected = session('a', at(3));
+
+  const result = WorkoutBackup.compare([corrected], [marker('a', at(2))], MOVES);
+
+  assert.deepEqual(result, { counts: { added: 0, updated: 1, deleted: 0, unchanged: 0 }, writes: [corrected] });
+});
+
+test('a deletion marker for a session History doesn’t show is kept, but changes nothing shown', () => {
+  /* A new marker keeps that session deleted if a later restore brings it; one already deleted here is deleted already */
+  const result = WorkoutBackup.compare([marker('never-here', at(1)), marker('gone', at(4))], [marker('gone', at(2))], MOVES);
+
+  assert.deepEqual(result.counts, { added: 0, updated: 0, deleted: 0, unchanged: 2 });
+  assert.deepEqual(result.writes, [marker('never-here', at(1)), marker('gone', at(4))]);
+});
+
+test('a session recorded under a plan’s former ID is compared under its current ID, keeping its title', () => {
+  const here = session('a', at(1), { planId: 'PL-0001' });
+  const imported = [session('a', at(1), { planId: 'tennis-fullbody' }), session('b', at(1), { planId: 'tennis-fullbody', planTitle: 'Old title' })];
+
+  const result = WorkoutBackup.compare(imported, [here], MOVES);
+
+  assert.deepEqual(result.counts, { added: 1, updated: 0, deleted: 0, unchanged: 1 });
+  assert.deepEqual(result.writes, [session('b', at(1), { planId: 'PL-0001', planTitle: 'Old title' })]);
+  assert.equal(imported[1].planId, 'tennis-fullbody', 'the checked records are left as they were');
 });

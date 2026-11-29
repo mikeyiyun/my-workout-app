@@ -10,7 +10,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="apple-mobile-web-app-title" content="Tennis Gym">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="site.css?v=4">
+<link rel="stylesheet" href="site.css?v=5">
 </head>
 <body>
 <main class="wrap">
@@ -45,11 +45,11 @@
     </section>
   </template>
 </main>
-<script src="storage.js?v=4"></script>
-<script src="session.js?v=4"></script>
-<script src="backup.js?v=4"></script>
-<script src="preview.js?v=4"></script>
-<script src="plan.js?v=4"></script>
+<script src="storage.js?v=5"></script>
+<script src="session.js?v=5"></script>
+<script src="backup.js?v=5"></script>
+<script src="preview.js?v=5"></script>
+<script src="plan.js?v=5"></script>
 <script>var pagePreview = WorkoutPreview.page();</script>
 <script>
 /* The History list (sessions newest first) and one session's details (#session=<id>), read from this device */
@@ -521,7 +521,78 @@
         else { console.error('Sharing the backup failed', e); say('The backup couldn’t be shared, so no backup was saved. Try again.', true); }
       });
     }
+    card.appendChild(renderRestore());
     return card;
+  }
+
+  /* Restore: the person picks a backup file; the whole file is checked (backup.js) and compared with History here,
+     and the page says why it can't be used, or how many sessions it would change. Nothing is written yet.
+     The file is untrusted: what it says is only ever set as text. */
+  function plural(n, one){ return n + ' ' + one + (n === 1 ? '' : 's'); }
+  function renderRestore(){
+    var part = el('div', 'restore');
+    part.appendChild(el('h4', null, 'Restore from a backup')).id = 'restoreHeading';
+    part.appendChild(el('p', 'muted', 'Adds what a backup file holds to History here. Nothing here is wiped: for a session in both, the most recently changed one is kept.'));
+    var input = part.appendChild(el('input'));
+    input.type = 'file'; input.accept = '.json,application/json'; input.hidden = true;
+    var choose = part.appendChild(el('div', 'session-actions')).appendChild(button('pill-btn', 'Choose backup file…', function(){ input.value = ''; input.click(); }));
+    var message = part.appendChild(el('p', 'notice'));
+    message.setAttribute('role', 'status');
+    var preview = part.appendChild(el('div', 'restore-preview'));
+    preview.hidden = true;
+    function say(text, problem){ message.textContent = text; message.className = 'notice' + (problem ? ' problem' : ''); message.setAttribute('role', problem ? 'alert' : 'status'); }
+    function close(){ preview.hidden = true; preview.textContent = ''; choose.disabled = false; }
+    function readText(file){
+      if(file.text) return file.text();
+      return new Promise(function(resolve, reject){
+        var reader = new FileReader();
+        reader.onload = function(){ resolve(reader.result); };
+        reader.onerror = function(){ reject(reader.error); };
+        reader.readAsText(file);
+      });
+    }
+    /* The plan rules' move list; with no plan index, none, and the next page open moves them */
+    function moves(){ return pagePreview.planIndex.then(PlanRules.moves, function(){ return []; }); }
+    input.addEventListener('change', function(){
+      var file = input.files && input.files[0];
+      if(!file) return;
+      close(); choose.disabled = true; say('Checking ' + file.name + '…');
+      readText(file).then(function(text){
+        var checked = WorkoutBackup.check(text);
+        if(!checked.ok){ choose.disabled = false; say(file.name + ' can’t be restored. ' + checked.reason, true); return; }
+        return Promise.all([storage.sessions.exportAll(), moves()]).then(function(results){
+          choose.disabled = false;
+          if(!results[0].ok){
+            console.error('Reading History to compare a backup failed', results[0].error);
+            say('History couldn’t be read from this device, so the backup can’t be compared with it. Nothing was changed. Try again.', true);
+            return;
+          }
+          showCounts(file.name, WorkoutBackup.compare(checked.records, results[0].records, results[1]).counts);
+        });
+      }).catch(function(e){
+        console.error('Reading the backup file failed', e);
+        choose.disabled = false; say(file.name + ' couldn’t be read. Nothing was changed. Try choosing it again.', true);
+      });
+    });
+    function showCounts(name, c){
+      say('');
+      choose.disabled = true;
+      preview.appendChild(el('p', null, 'Restoring ' + name + ' would change History on this device like this:'));
+      var list = preview.appendChild(el('ul', 'restore-counts'));
+      list.appendChild(el('li', null, plural(c.added, 'session') + ' added'));
+      list.appendChild(el('li', null, plural(c.updated, 'session') + ' updated'));
+      list.appendChild(el('li', null, plural(c.deleted, 'session') + ' deleted'));
+      list.appendChild(el('li', null, plural(c.unchanged, 'session') + ' left unchanged'));
+      var actions = preview.appendChild(el('div', 'session-actions'));
+      var restore = actions.appendChild(button('pill-btn primary', 'Restore', function(){
+        /* Restoring comes with issue 11 (history); until then Restore only closes the preview */
+        close(); say('Nothing was restored yet: restoring isn’t available in this version. History is as it was.'); choose.focus();
+      }));
+      actions.appendChild(button('pill-btn', 'Cancel', function(){ close(); say('Restore cancelled. History is as it was.'); choose.focus(); }));
+      preview.hidden = false;
+      restore.focus();
+    }
+    return part;
   }
 
   function setHeader(backHref, backText, heading){

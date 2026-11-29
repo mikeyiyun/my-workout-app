@@ -168,12 +168,65 @@ async function main() {
     await context.close();
   });
 
+  /* Restore, ticket 10: the file is checked and compared, and nothing is written yet */
+  const backupFile = (sessions, top = {}) => ({ name: 'workout-history-2026-11-29.json', mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify({ type: 'workout-history-backup', backupVersion: 1, exportedAt: '2026-11-29T15:30:00.000Z', sessions, ...top })) });
+  const chooseFile = async (page, file) => {
+    const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.getByRole('button', { name: 'Choose backup file…' }).click()]);
+    await chooser.setFiles(file);
+  };
+  const historyIds = (page) => page.evaluate(() => new Promise((resolve) => {
+    const open = indexedDB.open('workout-history', 1);
+    open.onsuccess = () => {
+      const req = open.result.transaction('sessions').objectStore('sessions').getAll();
+      req.onsuccess = () => { open.result.close(); resolve(req.result.map((r) => r.id + ':' + r.updatedAt + ':' + r.planId).sort()); };
+    };
+  }));
+
+  await check('a file that can’t be used is rejected with its reason, shown as text, and History is unchanged', async () => {
+    const { context, page } = await device([KEPT, MARKER]);
+    const before = await historyIds(page);
+    await chooseFile(page, backupFile([], { backupVersion: 2 }));
+    await page.getByText(/can’t be restored\. This backup was made by a newer version/).waitFor();
+    await chooseFile(page, { name: '<b>odd</b>.json', mimeType: 'application/json', buffer: Buffer.from('not json') });
+    await page.getByText('<b>odd</b>.json can’t be restored', { exact: false }).waitFor();
+    assert.equal(await page.locator('.restore b').count(), 0, 'the file name is text, not page code');
+    await chooseFile(page, backupFile([KEPT, { ...KEPT }]));
+    await page.getByText(/Entry 2 of 2 has the same ID as entry 1/).waitFor();
+    assert.equal(await page.locator('.restore-preview').isVisible(), false);
+    assert.deepEqual(await historyIds(page), before);
+    await context.close();
+  });
+
+  await check('a valid file shows what restoring would change, and Cancel leaves History as it was', async () => {
+    const { context, page } = await device([KEPT, MARKER, session('stays', '2026-11-21T18:05:00.000Z')]);
+    const before = await historyIds(page);
+    const newer = { ...KEPT, trainingMs: 1, updatedAt: '2026-11-25T09:00:00.000Z' };
+    const former = { ...session('former', '2026-11-19T18:05:00.000Z'), planId: 'tennis-fullbody' };
+    const deletes = { id: 'stays', updatedAt: '2026-11-26T09:00:00.000Z', deletedAt: '2026-11-26T09:00:00.000Z' };
+    await chooseFile(page, backupFile([newer, former, deletes, MARKER, session('new', '2026-11-24T18:05:00.000Z')]));
+    const preview = page.locator('.restore-preview');
+    await preview.waitFor();
+    const text = await preview.innerText();
+    for (const line of ['2 sessions added', '1 session updated', '1 session deleted', '1 session left unchanged']) assert.match(text, new RegExp(line));
+    await page.getByRole('button', { name: 'Cancel' }).click();
+    await page.getByText('Restore cancelled. History is as it was.').waitFor();
+    assert.equal(await preview.isVisible(), false);
+    assert.deepEqual(await historyIds(page), before);
+    await chooseFile(page, backupFile([newer]));
+    await page.getByRole('button', { name: 'Restore' }).click();
+    await page.getByText(/Nothing was restored yet/).waitFor();
+    assert.deepEqual(await historyIds(page), before, 'Restore isn’t wired yet: it only closes the preview');
+    await context.close();
+  });
+
   await check('with the preview off, History offers no backup', async () => {
     const context = await browser.newContext();
     const page = await context.newPage();
     await page.goto(base + 'history.html');
     await page.getByText('History is turned off').waitFor();
     assert.equal(await page.locator('.backup').count(), 0);
+    assert.equal(await page.getByRole('button', { name: 'Choose backup file…' }).count(), 0);
     await context.close();
   });
 
