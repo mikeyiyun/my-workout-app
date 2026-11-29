@@ -20,6 +20,7 @@ h3{margin:0;font-size:1.15rem;line-height:1.2}
 .notice{margin:8px 0;padding:10px 14px;border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:10px;background:var(--surface);font-weight:600}
 .notice:empty{display:none}
 /* History */
+#resume a{display:block;padding:4px 0}
 .empty-state{padding:22px 18px;margin:10px 0}
 .empty-state p{margin:6px 0 0;color:var(--muted)}
 .card{background:var(--surface);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow);overflow:hidden}

@@ -11,6 +11,7 @@
 </head>
 <body>
 <main class="wrap">
+  <div id="resume" class="notice" hidden></div>
   <a href="./">← All plans and exercises</a>
   <h1>History</h1>
   <div id="history">
@@ -23,5 +24,26 @@
 <script src="storage.js"></script>
 <script src="preview.js"></script>
 <script>WorkoutPreview.page();</script>
+<script>
+/* A workout in progress: offer the way straight back to it (the home screen app has no Back button) */
+(function(){
+  var storage = WorkoutStorage.browser();
+  fetch('plans.json', { cache: 'no-cache' }).then(function(r){
+    if(!r.ok) throw new Error('plans.json returned ' + r.status);
+    return r.json();
+  }).then(function(data){
+    var resume = document.getElementById('resume');
+    data.plans.forEach(function(plan){
+      var active = storage.loadActiveSession(plan.id);
+      var state = active && active.clock && active.clock.state;
+      if(state !== 'running' && state !== 'paused') return;
+      var link = resume.appendChild(document.createElement('a'));
+      link.href = plan.url + '#workout';
+      link.textContent = '← Back to your workout: ' + plan.title;
+      resume.hidden = false;
+    });
+  }).catch(function(){ /* the home link still leads back to every plan */ });
+})();
+</script>
 </body>
 </html>
