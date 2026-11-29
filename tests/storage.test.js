@@ -292,3 +292,80 @@ test('every storage name starts with "workout"', async () => {
   assert.ok(local.keys().length >= 3);
   for (const key of local.keys()) assert.match(key, /^workout/);
 });
+
+test('a corrected session is kept, and still read back after a reload', async () => {
+  const store = WorkoutStorage.memorySessions();
+  const storage = WorkoutStorage.create({ local: memoryLocal(), sessions: store });
+  await storage.sessions.add(sessionRecord('a', '2026-11-28T18:05:00.000Z'));
+  const corrected = sessionRecord('a', '2026-11-28T18:05:00.000Z', { updatedAt: '2026-11-29T09:00:00.000Z' });
+  corrected.exercises[0].sets[0].reps = 8;
+
+  assert.deepEqual(await storage.sessions.correct(corrected), { ok: true });
+
+  const reloaded = WorkoutStorage.create({ local: memoryLocal(), sessions: store });
+  assert.deepEqual(await reloaded.sessions.get('a'), { ok: true, session: corrected });
+});
+
+test('adding a session again after a correction changes nothing', async () => {
+  const storage = withSessions();
+  await storage.sessions.add(sessionRecord('a', '2026-11-28T18:05:00.000Z'));
+  const corrected = sessionRecord('a', '2026-11-28T18:05:00.000Z', { updatedAt: '2026-11-29T09:00:00.000Z' });
+  corrected.exercises[0].sets[0].reps = 8;
+  await storage.sessions.correct(corrected);
+
+  assert.deepEqual(await storage.sessions.add(sessionRecord('a', '2026-11-28T18:05:00.000Z')), { ok: true, added: false });
+  assert.deepEqual((await storage.sessions.get('a')).session, corrected);
+});
+
+test('a session that is not in History cannot be corrected, and is not added by trying', async () => {
+  const storage = withSessions();
+
+  const result = await storage.sessions.correct(sessionRecord('missing', '2026-11-28T18:05:00.000Z'));
+
+  assert.equal(result.ok, false);
+  assert.deepEqual((await storage.sessions.list()).sessions, []);
+});
+
+test('a correction the store fails to save is reported, and the previous values are kept', async () => {
+  const store = WorkoutStorage.memorySessions();
+  const original = sessionRecord('a', '2026-11-28T18:05:00.000Z');
+  await store.insert(original);
+  const failing = { ...store, replace: () => Promise.reject(new Error('disk full')) };
+  const storage = WorkoutStorage.create({ local: memoryLocal(), sessions: failing });
+
+  const result = await storage.sessions.correct(sessionRecord('a', '2026-11-28T18:05:00.000Z', { trainingMs: 1 }));
+
+  assert.equal(result.ok, false);
+  assert.deepEqual((await storage.sessions.get('a')).session, original);
+  assert.equal((await WorkoutStorage.create({ local: memoryLocal() }).sessions.correct(original)).ok, false); /* no store at all */
+});
+
+test('storage refuses a correction that changes anything but reps and load on done sets, and keeps the session as it was', async () => {
+  const storage = withSessions();
+  const original = sessionRecord('a', '2026-11-28T18:05:00.000Z');
+  await storage.sessions.add(original);
+  const notDone = sessionRecord('a', '2026-11-28T18:05:00.000Z');
+  notDone.exercises[0].sets[0] = { done: false, reps: null, load: null, durationMs: null };
+  const toBand = sessionRecord('a', '2026-11-28T18:05:00.000Z');
+  toBand.exercises[0].sets[0].load = { type: 'band', level: 'Heavy' };
+  const refused = [
+    sessionRecord('a', '2026-11-28T18:05:00.000Z', { trainingMs: 1 }),
+    sessionRecord('a', '2026-11-28T18:05:00.000Z', { status: 'partial' }),
+    sessionRecord('a', '2026-11-28T18:05:00.000Z', { localDate: '2026-11-27' }),
+    sessionRecord('a', '2026-11-28T18:05:00.000Z', { exercises: [] }),
+    notDone,
+    toBand,
+  ];
+
+  for (const record of refused) assert.equal((await storage.sessions.correct(record)).ok, false, JSON.stringify(record));
+  assert.deepEqual((await storage.sessions.get('a')).session, original);
+});
+
+test('a session deleted since it was opened is not brought back by a correction', async () => {
+  const store = WorkoutStorage.memorySessions();
+  await store.insert({ id: 'a', updatedAt: '2026-11-29T08:00:00.000Z', deletedAt: '2026-11-29T08:00:00.000Z' });
+  const storage = WorkoutStorage.create({ local: memoryLocal(), sessions: store });
+
+  assert.equal((await storage.sessions.correct(sessionRecord('a', '2026-11-28T18:05:00.000Z'))).ok, false);
+  assert.equal((await store.getAll())[0].deletedAt, '2026-11-29T08:00:00.000Z');
+});

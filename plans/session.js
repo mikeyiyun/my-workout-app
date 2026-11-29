@@ -114,12 +114,63 @@
     return { done: done, total: total };
   }
 
-  /* An exercise's name in a session record: from the library by exercise ID, so library corrections show,
-     or the name saved with the session when the library isn't loaded (null) or doesn't have it.
-     library: library/catalog.json as loaded. */
+  /* A session record's exercise as the library has it, by exercise ID, or null.
+     library: library/catalog.json as loaded, or null when it isn't loaded. */
+  function inLibrary(exercise, library){
+    return (library && library.exercises.filter(function(ex){ return ex.id === exercise.exerciseId; })[0]) || null;
+  }
+
+  /* An exercise's name in a session record: from the library, so library corrections show,
+     or the name saved with the session when the library isn't loaded or doesn't have it. */
   function exerciseName(exercise, library){
-    var found = library && library.exercises.filter(function(ex){ return ex.id === exercise.exerciseId; })[0];
+    var found = inLibrary(exercise, library);
     return found ? found.name : exercise.name;
+  }
+
+  /* Whether an exercise in a session record logs load (weight or band), so a missing weight can be added.
+     From the library; when the library isn't loaded or doesn't have it, whether any set has a load. */
+  function logsLoad(exercise, library){
+    var found = inLibrary(exercise, library);
+    if(found) return found.load !== 'none';
+    return exercise.sets.some(function(set){ return set.load != null; });
+  }
+
+  /* A session record with corrections to its done sets, as entered on the History page.
+     edits: [{ exercise: index, set: index, reps: text, weight: text } or { ..., band: level }]; leave out what isn't edited.
+     now: ms, the time of the correction. library: library/catalog.json as loaded, or null.
+     Returns { ok: true, changed, record } with a new record (the given one isn't changed),
+     or { ok: false, problems: [{ exercise, set, field, message }] }. */
+  function correct(record, edits, now, library){
+    var out = JSON.parse(JSON.stringify(record)), problems = [], changed = false;
+    function refuse(edit, field, message){ problems.push({ exercise: edit.exercise, set: edit.set, field: field, message: message }); }
+    edits.forEach(function(edit){
+      var exercise = out.exercises[edit.exercise], set = exercise && exercise.sets[edit.set];
+      if(!set || !set.done) return refuse(edit, 'set', 'Only done sets can be corrected.');
+      var isBand = !!set.load && set.load.type === 'band';
+      if('reps' in edit){
+        var repsText = String(edit.reps == null ? '' : edit.reps).trim();
+        if(!/^\d+$/.test(repsText)) refuse(edit, 'reps', 'Reps must be a whole number, 0 or more.');
+        else if(Number(repsText) !== set.reps){ set.reps = Number(repsText); changed = true; }
+      }
+      if('weight' in edit){
+        var weightText = String(edit.weight == null ? '' : edit.weight).trim();
+        if(isBand) refuse(edit, 'weight', 'A band set can’t be changed to a weight.');
+        else if(!logsLoad(exercise, library)) refuse(edit, 'weight', 'This exercise logs no weight.');
+        else if(weightText !== '' && !/^(\d+\.?\d*|\.\d+)$/.test(weightText)) refuse(edit, 'weight', 'Weight must be blank, or a number of lb, 0 or more.');
+        else {
+          var load = weightText === '' ? null : { type: 'weight', lb: Number(weightText) };
+          if(JSON.stringify(load) !== JSON.stringify(set.load)){ set.load = load; changed = true; }
+        }
+      }
+      if('band' in edit){
+        if(!isBand) refuse(edit, 'band', 'Only a band set can have a band level.');
+        else if(BANDS.indexOf(edit.band) < 0) refuse(edit, 'band', 'Band level must be Light, Medium or Heavy.');
+        else if(edit.band !== set.load.level){ set.load = { type: 'band', level: edit.band }; changed = true; }
+      }
+    });
+    if(problems.length) return { ok: false, problems: problems };
+    if(changed) out.updatedAt = new Date(now).toISOString();
+    return { ok: true, changed: changed, record: changed ? out : record };
   }
 
   function copy(obj){ var out = {}; for(var k in obj) if(Object.prototype.hasOwnProperty.call(obj, k)) out[k] = obj[k]; return out; }
@@ -159,5 +210,5 @@
   }
 
   return { status: status, newId: newId, start: start, buildRecord: buildRecord, endedSession: endedSession, upgrade: upgrade,
-    setCounts: setCounts, exerciseName: exerciseName };
+    setCounts: setCounts, exerciseName: exerciseName, logsLoad: logsLoad, correct: correct, BANDS: BANDS.slice() };
 });

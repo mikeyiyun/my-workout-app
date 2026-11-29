@@ -283,3 +283,137 @@ test('the saved name is used when the library could not load or no longer has th
   assert.equal(SessionRules.exerciseName(saved, null), 'Barbell Back Squat');
   assert.equal(SessionRules.exerciseName(saved, { exercises: [{ id: 'EX-0001', name: 'Other' }] }), 'Barbell Back Squat');
 });
+
+/* A saved session to correct: a squat (logs load: one weighted set, one with no weight, one band, one not done)
+   and a bodyweight bound (logs no load) */
+function savedSession() {
+  return {
+    formatVersion: 1, id: 'S1', planId: 'tennis-fullbody', planTitle: 'Pro Tennis Gym Workout',
+    startedAt: '2026-11-28T18:05:00.000Z', endedAt: '2026-11-28T19:12:00.000Z',
+    timeZone: 'America/New_York', localDate: '2026-11-28', endedBy: 'finish', status: 'completed',
+    trainingMs: 3900000, warmupMs: 360000, cooldownMs: 300000,
+    exercises: [
+      { exerciseId: 'EX-0001', name: 'Barbell Back Squat', target: { sets: 4, reps: 6 }, sets: [
+        { done: true, reps: 6, load: { type: 'weight', lb: 135 }, durationMs: 42000 },
+        { done: true, reps: 6, load: null, durationMs: 40000 },
+        { done: true, reps: 5, load: { type: 'band', level: 'Medium' }, durationMs: 39000 },
+        { done: false, reps: null, load: null, durationMs: null },
+      ] },
+      { exerciseId: 'EX-0002', name: 'Lateral Bound', target: { sets: 4, reps: 6 }, sets: [
+        { done: true, reps: 6, load: null, durationMs: 20000 },
+      ] },
+    ],
+    updatedAt: '2026-11-28T19:12:00.000Z', deletedAt: null,
+  };
+}
+const LIBRARY = { exercises: [{ id: 'EX-0001', name: 'Barbell Back Squat', load: 'weight-or-band' },
+  { id: 'EX-0002', name: 'Lateral Bound', load: 'none' }] };
+const CORRECTED_AT = Date.UTC(2026, 10, 29, 9, 0);
+
+test('a correction changes reps and load on done sets, sets updatedAt, and leaves everything else as it was', () => {
+  const before = savedSession();
+  const result = SessionRules.correct(before, [
+    { exercise: 0, set: 0, reps: '8', weight: '145.5' },
+    { exercise: 0, set: 2, reps: '0', band: 'Heavy' },
+    { exercise: 1, set: 0, reps: '10' },
+  ], CORRECTED_AT, LIBRARY);
+
+  const expected = savedSession();
+  expected.exercises[0].sets[0] = { done: true, reps: 8, load: { type: 'weight', lb: 145.5 }, durationMs: 42000 };
+  expected.exercises[0].sets[2] = { done: true, reps: 0, load: { type: 'band', level: 'Heavy' }, durationMs: 39000 };
+  expected.exercises[1].sets[0] = { done: true, reps: 10, load: null, durationMs: 20000 };
+  expected.updatedAt = '2026-11-29T09:00:00.000Z';
+  assert.deepEqual(result, { ok: true, changed: true, record: expected });
+  assert.deepEqual(before, savedSession()); /* the saved session itself isn't changed */
+});
+
+test('a missing weight can be added on an exercise that logs load, and a weight can be cleared', () => {
+  const result = SessionRules.correct(savedSession(), [
+    { exercise: 0, set: 0, weight: '  ' },
+    { exercise: 0, set: 1, weight: '95' },
+  ], CORRECTED_AT, LIBRARY);
+
+  assert.equal(result.ok, true);
+  assert.equal(result.record.exercises[0].sets[0].load, null);
+  assert.deepEqual(result.record.exercises[0].sets[1].load, { type: 'weight', lb: 95 });
+});
+
+test('without the library, an exercise logs load if any of its sets has one', () => {
+  const session = savedSession();
+  session.exercises[0].sets[0].load = null;
+  session.exercises[0].sets[2].load = null; /* no set has a load now */
+
+  assert.equal(SessionRules.correct(savedSession(), [{ exercise: 0, set: 1, weight: '95' }], CORRECTED_AT, null).ok, true);
+  assert.equal(SessionRules.correct(session, [{ exercise: 0, set: 1, weight: '95' }], CORRECTED_AT, null).ok, false);
+});
+
+test('reps that are not a whole number of 0 or more are refused with a message', () => {
+  for (const reps of ['', '-1', '6.5', 'six', '1e2', null]) {
+    const result = SessionRules.correct(savedSession(), [{ exercise: 0, set: 0, reps }], CORRECTED_AT, LIBRARY);
+
+    assert.equal(result.ok, false, `reps ${JSON.stringify(reps)}`);
+    assert.deepEqual(result.problems, [{ exercise: 0, set: 0, field: 'reps', message: 'Reps must be a whole number, 0 or more.' }]);
+  }
+});
+
+test('a weight that is not blank or 0 or more is refused with a message', () => {
+  for (const weight of ['-5', 'heavy', '1e2', 'Infinity', '12lb']) {
+    const result = SessionRules.correct(savedSession(), [{ exercise: 0, set: 0, weight }], CORRECTED_AT, LIBRARY);
+
+    assert.equal(result.ok, false, `weight ${JSON.stringify(weight)}`);
+    assert.deepEqual(result.problems, [{ exercise: 0, set: 0, field: 'weight', message: 'Weight must be blank, or a number of lb, 0 or more.' }]);
+  }
+  assert.deepEqual(SessionRules.correct(savedSession(), [{ exercise: 0, set: 0, weight: '0' }], CORRECTED_AT, LIBRARY)
+    .record.exercises[0].sets[0].load, { type: 'weight', lb: 0 });
+});
+
+test('a correction with any refused entry changes nothing, and every problem is reported', () => {
+  const result = SessionRules.correct(savedSession(), [
+    { exercise: 0, set: 0, reps: '7', weight: '-1' },
+    { exercise: 0, set: 1, reps: 'x' },
+  ], CORRECTED_AT, LIBRARY);
+
+  assert.equal(result.ok, false);
+  assert.equal(result.record, undefined);
+  assert.deepEqual(result.problems.map((p) => [p.exercise, p.set, p.field]), [[0, 0, 'weight'], [0, 1, 'reps']]);
+});
+
+function problemFor(edit) {
+  const result = SessionRules.correct(savedSession(), [edit], CORRECTED_AT, LIBRARY);
+  assert.equal(result.ok, false, JSON.stringify(edit));
+  return result.problems[0];
+}
+
+test('only done sets can be corrected', () => {
+  assert.deepEqual(problemFor({ exercise: 0, set: 3, reps: '6' }),
+    { exercise: 0, set: 3, field: 'set', message: 'Only done sets can be corrected.' });
+  assert.equal(problemFor({ exercise: 0, set: 9, reps: '6' }).field, 'set'); /* no such set */
+  assert.equal(problemFor({ exercise: 5, set: 0, reps: '6' }).field, 'set'); /* no such exercise */
+});
+
+test('a set cannot be switched between weight and band', () => {
+  assert.deepEqual(problemFor({ exercise: 0, set: 2, weight: '135' }),
+    { exercise: 0, set: 2, field: 'weight', message: 'A band set can’t be changed to a weight.' });
+  assert.deepEqual(problemFor({ exercise: 0, set: 0, band: 'Heavy' }),
+    { exercise: 0, set: 0, field: 'band', message: 'Only a band set can have a band level.' });
+  assert.equal(problemFor({ exercise: 0, set: 1, band: 'Heavy' }).field, 'band'); /* missing load: weight only */
+  assert.equal(problemFor({ exercise: 0, set: 0, weight: '135', band: 'Heavy' }).field, 'band');
+});
+
+test('a band level must be Light, Medium or Heavy', () => {
+  assert.deepEqual(problemFor({ exercise: 0, set: 2, band: 'Extra heavy' }),
+    { exercise: 0, set: 2, field: 'band', message: 'Band level must be Light, Medium or Heavy.' });
+});
+
+test('no weight can be added on an exercise that logs no load', () => {
+  assert.deepEqual(problemFor({ exercise: 1, set: 0, weight: '20' }),
+    { exercise: 1, set: 0, field: 'weight', message: 'This exercise logs no weight.' });
+});
+
+test('a correction that changes nothing keeps the record as it was, updatedAt included', () => {
+  const before = savedSession();
+  const result = SessionRules.correct(before, [{ exercise: 0, set: 0, reps: ' 6 ', weight: '135.0' }, { exercise: 0, set: 2, band: 'Medium' }],
+    CORRECTED_AT, LIBRARY);
+
+  assert.deepEqual(result, { ok: true, changed: false, record: before });
+});

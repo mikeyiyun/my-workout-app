@@ -103,21 +103,29 @@
     if(!load) return '—';
     return load.type === 'band' ? load.level + ' band' : load.lb + ' lb';
   }
-  function renderDetails(s, library){
+  function button(cls, txt, onClick){ var b = el('button', cls, txt); b.type = 'button'; b.addEventListener('click', onClick); return b; }
+  /* A session's details. editing: show inputs for correcting done sets. notice: a message to show at the top. */
+  function renderDetails(s, library, editing, notice){
     holder.textContent = '';
     var head = holder.appendChild(el('section', 'card session-item'));
     var top = head.appendChild(el('div', 'session-top'));
     top.appendChild(el('h2', 'session-date', dateOf(s)));
     top.appendChild(statusBadge(s));
     head.appendChild(el('p', 'session-plan', s.planTitle));
+    var hasDone = SessionRules.setCounts(s).done > 0;
+    if(notice) holder.insertBefore(el('p', 'notice', notice), head).setAttribute('role', 'status');
     var facts = head.appendChild(el('dl', 'session-facts'));
     [['Start', timeOf(s.startedAt, s.timeZone)], ['End', timeOf(s.endedAt, s.timeZone)], ['Sets', countsText(s)],
      ['Training', fmtDur(s.trainingMs)], ['Warm-up', fmtDur(s.warmupMs)], ['Cool-down', fmtDur(s.cooldownMs)]
     ].forEach(function(f){ var pair = facts.appendChild(el('div')); pair.appendChild(el('dt', null, f[0])); pair.appendChild(el('dd', null, f[1])); });
+    if(hasDone && !editing) head.appendChild(button('pill-btn', 'Correct sets', function(){ renderDetails(s, library, true); focusFirstInput(); }));
+    if(editing) head.appendChild(el('p', 'muted', 'Correct the reps and load of done sets. Times, dates and which sets were done can’t be changed.'));
     if(!library) holder.appendChild(el('p', 'notice', 'The exercise library couldn’t be loaded, so exercises are shown with the names saved in this session.'));
-    s.exercises.forEach(function(ex){
+    var inputs = []; /* { exercise, set, field, input, where } for each correctable value; where names the set in messages */
+    s.exercises.forEach(function(ex, exIndex){
+      var name = SessionRules.exerciseName(ex, library), logsLoad = SessionRules.logsLoad(ex, library);
       var card = holder.appendChild(el('section', 'card session-item'));
-      card.appendChild(el('h3', null, SessionRules.exerciseName(ex, library)));
+      card.appendChild(el('h3', null, name));
       if(ex.target) card.appendChild(el('p', 'muted', 'Target ' + ex.target.sets + ' × ' + ex.target.reps));
       var table = card.appendChild(el('table', 'set-table'));
       var hr = table.appendChild(el('thead')).appendChild(el('tr'));
@@ -127,11 +135,85 @@
         var tr = body.appendChild(el('tr', set.done ? null : 'not-done'));
         var th = tr.appendChild(el('th', null, String(i + 1))); th.scope = 'row';
         tr.appendChild(el('td', null, set.done ? '✓ Done' : 'Not done'));
-        tr.appendChild(el('td', null, set.done && set.reps != null ? String(set.reps) : '—'));
-        tr.appendChild(el('td', null, set.done ? loadText(set.load) : '—'));
+        var repsCell = tr.appendChild(el('td')), loadCell = tr.appendChild(el('td'));
+        function add(field, input, cell, label){
+          input.className = 'set-input'; input.setAttribute('aria-label', name + ', set ' + (i + 1) + ', ' + label);
+          cell.appendChild(input);
+          inputs.push({ exercise: exIndex, set: i, field: field, input: input, where: name + ', set ' + (i + 1) });
+        }
+        if(editing && set.done){
+          var reps = el('input'); reps.type = 'text'; reps.inputMode = 'numeric'; reps.autocomplete = 'off';
+          reps.value = set.reps != null ? String(set.reps) : '';
+          add('reps', reps, repsCell, 'reps');
+          if(set.load && set.load.type === 'band'){
+            var band = el('select');
+            SessionRules.BANDS.forEach(function(level){ band.appendChild(el('option', null, level)).value = level; });
+            band.value = set.load.level;
+            add('band', band, loadCell, 'band level');
+          }else if(logsLoad){
+            var weight = el('input'); weight.type = 'text'; weight.inputMode = 'decimal'; weight.autocomplete = 'off';
+            weight.value = set.load ? String(set.load.lb) : '';
+            add('weight', weight, loadCell, 'weight in lb');
+            loadCell.appendChild(document.createTextNode(' lb'));
+          }else loadCell.textContent = '—';
+        }else{
+          repsCell.textContent = set.done && set.reps != null ? String(set.reps) : '—';
+          loadCell.textContent = set.done ? loadText(set.load) : '—';
+        }
         tr.appendChild(el('td', null, typeof set.durationMs === 'number' ? fmtDur(set.durationMs) : '—'));
       });
     });
+    if(editing) renderEditBar(s, library, inputs);
+  }
+  function focusFirstInput(){ var first = holder.querySelector('.set-input'); if(first) first.focus(); }
+
+  /* Save and Cancel for a correction. Nothing is changed until Save works; a failed save keeps the previous values. */
+  function renderEditBar(s, library, inputs){
+    var bar = holder.appendChild(el('div', 'edit-bar'));
+    var message = bar.appendChild(el('div', 'notice problem'));
+    message.setAttribute('role', 'alert');
+    var actions = bar.appendChild(el('div', 'edit-actions'));
+    var save = actions.appendChild(button('pill-btn primary', 'Save', onSave));
+    var cancel = actions.appendChild(button('pill-btn', 'Cancel', function(){ renderDetails(s, library, false); title.focus(); }));
+    /* text: the message, or '' for none. lines: details listed under it. */
+    function showProblems(text, lines){
+      message.textContent = text;
+      if(!lines || !lines.length) return;
+      var list = message.appendChild(el('ul'));
+      lines.forEach(function(line){ list.appendChild(el('li', null, line)); });
+    }
+    function onSave(){
+      var edits = {}, order = [];
+      inputs.forEach(function(item){
+        item.input.removeAttribute('aria-invalid');
+        var key = item.exercise + ':' + item.set;
+        if(!edits[key]){ edits[key] = { exercise: item.exercise, set: item.set }; order.push(key); }
+        edits[key][item.field] = item.input.value;
+      });
+      var result = SessionRules.correct(s, order.map(function(k){ return edits[k]; }), Date.now(), library);
+      if(!result.ok){
+        var lines = result.problems.map(function(p){
+          var item = inputs.filter(function(it){ return it.exercise === p.exercise && it.set === p.set && it.field === p.field; })[0];
+          if(item) item.input.setAttribute('aria-invalid', 'true');
+          return (item ? item.where + ': ' : '') + p.message;
+        });
+        if(lines.length === 1) showProblems('Nothing was saved. ' + lines[0]);
+        else showProblems('Nothing was saved. Fix these:', lines);
+        var bad = holder.querySelector('[aria-invalid="true"]');
+        if(bad){ bad.focus({ preventScroll: true }); bad.scrollIntoView({ block: 'center' }); } /* clear of the Save bar */
+        return;
+      }
+      if(!result.changed){ renderDetails(s, library, false, 'Nothing was changed.'); title.focus(); return; }
+      var mine = latest;
+      save.disabled = cancel.disabled = true; save.textContent = 'Saving…'; showProblems('');
+      storage.sessions.correct(result.record).then(function(saved){
+        if(mine !== latest) return; /* the person has already moved on */
+        if(saved.ok){ renderDetails(result.record, library, false, 'Correction saved.'); title.focus({ preventScroll: true }); window.scrollTo(0, 0); return; }
+        console.error('Saving the correction failed', saved.error);
+        save.disabled = cancel.disabled = false; save.textContent = 'Save';
+        showProblems('The correction couldn’t be saved, so the session keeps its previous values. Try Save again, or Cancel.');
+      });
+    }
   }
 
   function setHeader(backHref, backText, heading){

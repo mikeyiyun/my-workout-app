@@ -66,9 +66,37 @@
     };
   }
 
+  /* Whether corrected differs from stored only as a correction may: reps and load on done sets, without switching
+     between weight and band, and updatedAt. A deleted session can't be corrected. session.js checks each entry. */
+  function onlyCorrected(stored, corrected){
+    if(stored.deletedAt) return false;
+    function fixed(record){
+      var out = JSON.parse(JSON.stringify(record));
+      delete out.updatedAt;
+      (out.exercises || []).forEach(function(ex){
+        (ex.sets || []).forEach(function(set){
+          if(!set.done) return;
+          set.loadKind = set.load && set.load.type === 'band' ? 'band' : 'weight';
+          delete set.reps; delete set.load;
+        });
+      });
+      return out;
+    }
+    return same(fixed(stored), fixed(corrected));
+  }
+  function same(a, b){
+    if(a === b) return true;
+    if(!a || !b || typeof a !== 'object' || typeof b !== 'object' || Array.isArray(a) !== Array.isArray(b)) return false;
+    var keys = Object.keys(a);
+    if(keys.length !== Object.keys(b).length) return false;
+    return keys.every(function(k){ return Object.prototype.hasOwnProperty.call(b, k) && same(a[k], b[k]); });
+  }
+
   /* Sessions in the history: asynchronous. Every operation resolves with ok true or false and never rejects,
      so the app never says something was saved unless it was.
-     store: { insert(record) -> Promise<true if added, false if that ID was already there>, getAll() -> Promise<records> },
+     store: { insert(record) -> Promise<true if added, false if that ID was already there>,
+       replace(record, allowed) -> Promise<true if replaced, false if that ID isn't there or allowed(stored) is false>,
+       getAll() -> Promise<records> },
      or null if there is no session store on this device.
      unsaved: ended sessions waiting to be saved (unsavedSessions). */
   function sessionsApi(store, unsaved){
@@ -97,6 +125,15 @@
       return attempt(function(){
         return store.getAll().then(function(all){
           return { ok: true, session: all.filter(function(s){ return s.id === id; })[0] || null };
+        });
+      });
+    }
+    /* Saves a corrected session (session.js works out the correction) over the one with its ID.
+       Fails if there is no session with that ID, so a correction never adds one. */
+    function correct(record){
+      return attempt(function(){
+        return store.replace(record, function(stored){ return onlyCorrected(stored, record); }).then(function(replaced){
+          return replaced ? { ok: true } : failed(new Error('This session isn’t in History, or the correction changes what can’t be corrected'));
         });
       });
     }
@@ -132,7 +169,7 @@
         return Promise.resolve(store.open && store.open()).then(function(){ return { ok: true }; });
       });
     }
-    return { add: add, list: list, get: get, save: save, saveUnsaved: saveUnsaved, available: available };
+    return { add: add, list: list, get: get, correct: correct, save: save, saveUnsaved: saveUnsaved, available: available };
   }
 
   /* An in-memory session store, for tests. Records are copied in and out, as IndexedDB does. */
@@ -142,6 +179,11 @@
     return {
       insert: function(record){
         if(Object.prototype.hasOwnProperty.call(records, record.id)) return Promise.resolve(false);
+        records[record.id] = clone(record);
+        return Promise.resolve(true);
+      },
+      replace: function(record, allowed){
+        if(!Object.prototype.hasOwnProperty.call(records, record.id) || !allowed(clone(records[record.id]))) return Promise.resolve(false);
         records[record.id] = clone(record);
         return Promise.resolve(true);
       },
@@ -183,6 +225,16 @@
           req.onsuccess = function(){ done(true); };
           req.onerror = function(e){
             if(req.error && req.error.name === 'ConstraintError'){ e.preventDefault(); e.stopPropagation(); done(false); }
+          };
+        });
+      },
+      /* In one transaction, so the session can't be deleted between checking it and saving over it */
+      replace: function(record, allowed){
+        return run('readwrite', function(os, done){
+          var req = os.get(record.id);
+          req.onsuccess = function(){
+            if(!req.result || !allowed(req.result)){ done(false); return; }
+            os.put(record).onsuccess = function(){ done(true); };
           };
         });
       },
