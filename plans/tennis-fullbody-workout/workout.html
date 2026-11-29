@@ -760,6 +760,7 @@ function startApp(plan){
   function confirmLeave(){
     if(workoutState !== 'running') return true;
     if(!window.confirm('Leave the workout? The workout clock will be paused. Your sets are kept.')) return false;
+    noteAction(); /* a pause, so it counts as a workout action, though moving between pages otherwise doesn't */
     pauseWorkoutClock();
     return true;
   }
