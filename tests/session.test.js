@@ -270,3 +270,16 @@ test('session IDs are still made where the browser has no crypto at all', () => 
   assert.equal(ids.size, 3);
   for (const id of ids) assert.match(id, UUID);
 });
+
+test('an exercise is named from the library by its ID, so a corrected library name shows on old sessions', () => {
+  const library = { exercises: [{ id: 'EX-0001', name: 'Back Squat (Barbell)' }] };
+
+  assert.equal(SessionRules.exerciseName({ exerciseId: 'EX-0001', name: 'Barbell Back Squat' }, library), 'Back Squat (Barbell)');
+});
+
+test('the saved name is used when the library could not load or no longer has the exercise', () => {
+  const saved = { exerciseId: 'EX-0099', name: 'Barbell Back Squat' };
+
+  assert.equal(SessionRules.exerciseName(saved, null), 'Barbell Back Squat');
+  assert.equal(SessionRules.exerciseName(saved, { exercises: [{ id: 'EX-0001', name: 'Other' }] }), 'Barbell Back Squat');
+});

@@ -37,6 +37,18 @@ h3{margin:0;font-size:1.15rem;line-height:1.2}
 .session-item p{margin:4px 0 0}
 .session-top{display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:wrap}
 .session-plan{font-weight:600}
+a.session-item{display:block;color:var(--ink);font-weight:400;text-decoration:none}
+a.session-item:hover,a.session-item:focus-visible{border-color:var(--accent)}
+a.session-item h3::after{content:" →";color:var(--accent)}
+.session-date{margin:0;font-size:1.5rem}
+.session-facts{grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px 14px;margin:12px 0 0}
+.session-facts dt{font-size:.75rem;font-weight:700;text-transform:uppercase;letter-spacing:.06em}
+.set-table{width:100%;margin:10px 0 0;border-collapse:collapse;font-size:.92rem;font-variant-numeric:tabular-nums}
+.set-table th,.set-table td{padding:7px 6px;border-top:1px solid var(--line);text-align:left;white-space:nowrap}
+.set-table thead th{border-top:0;font-size:.75rem;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}
+.set-table tbody th{font-weight:700}
+.set-table .not-done{color:var(--muted)}
+@media (max-width:420px){ .set-table th,.set-table td{padding:7px 3px} }
 .status{flex:0 0 auto;padding:3px 10px;border-radius:999px;border:1px solid var(--line);font-size:.85rem;font-weight:700;background:var(--surface2)}
 .status-completed{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
 .card{background:var(--surface);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow);overflow:hidden}

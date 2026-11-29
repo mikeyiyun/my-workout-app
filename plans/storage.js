@@ -92,6 +92,14 @@
         });
       });
     }
+    /* One session by its ID. session: null if there is none with that ID. */
+    function get(id){
+      return attempt(function(){
+        return store.getAll().then(function(all){
+          return { ok: true, session: all.filter(function(s){ return s.id === id; })[0] || null };
+        });
+      });
+    }
     /* Saves a session that has ended. It is stored on the device first and let go only once it is in History,
        so a failed save loses nothing. stored: whether it is still on the device, waiting to be saved.
        With no session store on the device at all, History can never be saved, so it is not stored: unavailable is true. */
@@ -124,7 +132,7 @@
         return Promise.resolve(store.open && store.open()).then(function(){ return { ok: true }; });
       });
     }
-    return { add: add, list: list, save: save, saveUnsaved: saveUnsaved, available: available };
+    return { add: add, list: list, get: get, save: save, saveUnsaved: saveUnsaved, available: available };
   }
 
   /* An in-memory session store, for tests. Records are copied in and out, as IndexedDB does. */

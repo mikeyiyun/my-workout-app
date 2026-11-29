@@ -114,6 +114,14 @@
     return { done: done, total: total };
   }
 
+  /* An exercise's name in a session record: from the library by exercise ID, so library corrections show,
+     or the name saved with the session when the library isn't loaded (null) or doesn't have it.
+     library: library/catalog.json as loaded. */
+  function exerciseName(exercise, library){
+    var found = library && library.exercises.filter(function(ex){ return ex.id === exercise.exerciseId; })[0];
+    return found ? found.name : exercise.name;
+  }
+
   function copy(obj){ var out = {}; for(var k in obj) if(Object.prototype.hasOwnProperty.call(obj, k)) out[k] = obj[k]; return out; }
 
   /* An active session saved by an older version, with what this version keeps added and nothing taken away.
@@ -151,5 +159,5 @@
   }
 
   return { status: status, newId: newId, start: start, buildRecord: buildRecord, endedSession: endedSession, upgrade: upgrade,
-    setCounts: setCounts };
+    setCounts: setCounts, exerciseName: exerciseName };
 });

@@ -157,6 +157,23 @@ test('sessions are listed newest first', async () => {
   assert.deepEqual(sessions.map((s) => s.id), ['newest', 'middle', 'oldest']);
 });
 
+test('a session can be got by its ID, and an unknown ID gets none', async () => {
+  const storage = withSessions();
+  const session = sessionRecord('a', '2026-11-28T18:05:00.000Z');
+  await storage.sessions.add(session);
+  await storage.sessions.add(sessionRecord('b', '2026-11-27T18:05:00.000Z'));
+
+  assert.deepEqual(await storage.sessions.get('a'), { ok: true, session });
+  assert.deepEqual(await storage.sessions.get('missing'), { ok: true, session: null });
+});
+
+test('getting a session reports failure when the store fails or is missing', async () => {
+  const broken = WorkoutStorage.create({ local: memoryLocal(), sessions: { getAll: () => Promise.reject(new Error('cannot read')) } });
+
+  assert.equal((await broken.sessions.get('a')).ok, false);
+  assert.equal((await WorkoutStorage.create({ local: memoryLocal() }).sessions.get('a')).ok, false);
+});
+
 test('a session store that fails reports failure for adding and listing', async () => {
   const broken = {
     insert: () => Promise.reject(new Error('disk full')),

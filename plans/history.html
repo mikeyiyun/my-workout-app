@@ -12,8 +12,8 @@
 <body>
 <main class="wrap">
   <div id="resume" class="resume" hidden></div>
-  <a href="./">← All plans and exercises</a>
-  <h1>History</h1>
+  <a href="./" id="back">← All plans and exercises</a>
+  <h1 id="title" tabindex="-1">History</h1>
   <p class="notice problem" data-history-problem role="alert" hidden></p>
   <div id="history" aria-live="polite"><p class="muted">Loading…</p></div>
   <template id="emptyState">
@@ -28,6 +28,12 @@
       <p>Your sessions couldn’t be read from this device’s storage. Nothing has been changed. Try reloading the page.</p>
     </section>
   </template>
+  <template id="notFound">
+    <section class="card empty-state">
+      <h3>Session not found</h3>
+      <p>This session isn’t in the history on this device.</p>
+    </section>
+  </template>
   <template id="previewOff">
     <section class="card empty-state">
       <h3>History is turned off</h3>
@@ -40,10 +46,11 @@
 <script src="preview.js"></script>
 <script>var pagePreview = WorkoutPreview.page();</script>
 <script>
-/* The History list: sessions newest first, read from this device */
+/* The History list (sessions newest first) and one session's details (#session=<id>), read from this device */
 (function(){
   var storage = WorkoutStorage.browser();
   var holder = document.getElementById('history');
+  var back = document.getElementById('back'), title = document.getElementById('title');
   function el(tag, cls, txt){ var e = document.createElement(tag); if(cls) e.className = cls; if(txt != null) e.textContent = txt; return e; }
   function show(templateId){ holder.textContent = ''; holder.appendChild(document.getElementById(templateId).content.cloneNode(true)); }
   function fmtDur(ms){
@@ -52,33 +59,134 @@
     var mm = (h>0 && m<10 ? '0':'') + m, rr = (r<10?'0':'')+r;
     return h>0 ? h + ':' + mm + ':' + rr : mm + ':' + rr;
   }
-  /* The session's date is the date at Start where it started; the time is shown in that time zone too */
-  function when(s){
-    var date = new Date(s.localDate + 'T12:00:00Z').toLocaleDateString(undefined, { timeZone: 'UTC', weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
-    var time;
-    try{ time = new Date(s.startedAt).toLocaleTimeString(undefined, { timeZone: s.timeZone, hour: 'numeric', minute: '2-digit' }); }
-    catch(e){ time = new Date(s.startedAt).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }); }
-    return date + ' · ' + time;
+  /* A time of day in the time zone where the session started */
+  function timeOf(iso, timeZone){
+    try{ return new Date(iso).toLocaleTimeString(undefined, { timeZone: timeZone, hour: 'numeric', minute: '2-digit' }); }
+    catch(e){ return new Date(iso).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }); }
   }
+  /* The session's date is the date at Start where it started */
+  function dateOf(s){
+    return new Date(s.localDate + 'T12:00:00Z').toLocaleDateString(undefined, { timeZone: 'UTC', weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+  }
+  function when(s){ return dateOf(s) + ' · ' + timeOf(s.startedAt, s.timeZone); }
   var STATUS = { completed: 'Completed', partial: 'Partial', abandoned: 'Partial · timed out' };
-  function render(sessions){
+  function statusBadge(s){ return el('span', 'status status-' + s.status, STATUS[s.status] || s.status); }
+  function countsText(s){ var c = SessionRules.setCounts(s); return c.done + '/' + c.total + ' sets'; }
+
+  /* The library names exercises by ID. If it can't load, the names saved with each session are used. */
+  var libraryLoad = null;
+  function loadLibrary(){
+    if(!libraryLoad) libraryLoad = fetch('library/catalog.json', { cache: 'no-cache' }).then(function(r){
+      if(!r.ok) throw new Error('catalog.json returned ' + r.status);
+      return r.json();
+    }).catch(function(e){ console.error('Loading the library failed', e); return null; });
+    return libraryLoad;
+  }
+
+  function renderList(sessions){
     if(!sessions.length){ show('emptyState'); return; }
     holder.textContent = '';
     var list = holder.appendChild(el('ul', 'session-list'));
     sessions.forEach(function(s){
-      var counts = SessionRules.setCounts(s);
-      var item = list.appendChild(el('li', 'card session-item'));
-      var top = item.appendChild(el('div', 'session-top'));
+      var item = list.appendChild(el('li'));
+      var link = item.appendChild(el('a', 'card session-item'));
+      link.href = '#session=' + encodeURIComponent(s.id);
+      var top = link.appendChild(el('div', 'session-top'));
       top.appendChild(el('h3', null, when(s)));
-      top.appendChild(el('span', 'status status-' + s.status, STATUS[s.status] || s.status));
-      item.appendChild(el('p', 'session-plan', s.planTitle));
-      item.appendChild(el('p', 'muted', counts.done + '/' + counts.total + ' sets · ' + fmtDur(s.trainingMs) + ' training'));
+      top.appendChild(statusBadge(s));
+      link.appendChild(el('p', 'session-plan', s.planTitle));
+      link.appendChild(el('p', 'muted', countsText(s) + ' · ' + fmtDur(s.trainingMs) + ' training'));
     });
   }
+
+  function loadText(load){
+    if(!load) return '—';
+    return load.type === 'band' ? load.level + ' band' : load.lb + ' lb';
+  }
+  function renderDetails(s, library){
+    holder.textContent = '';
+    var head = holder.appendChild(el('section', 'card session-item'));
+    var top = head.appendChild(el('div', 'session-top'));
+    top.appendChild(el('h2', 'session-date', dateOf(s)));
+    top.appendChild(statusBadge(s));
+    head.appendChild(el('p', 'session-plan', s.planTitle));
+    var facts = head.appendChild(el('dl', 'session-facts'));
+    [['Start', timeOf(s.startedAt, s.timeZone)], ['End', timeOf(s.endedAt, s.timeZone)], ['Sets', countsText(s)],
+     ['Training', fmtDur(s.trainingMs)], ['Warm-up', fmtDur(s.warmupMs)], ['Cool-down', fmtDur(s.cooldownMs)]
+    ].forEach(function(f){ var pair = facts.appendChild(el('div')); pair.appendChild(el('dt', null, f[0])); pair.appendChild(el('dd', null, f[1])); });
+    if(!library) holder.appendChild(el('p', 'notice', 'The exercise library couldn’t be loaded, so exercises are shown with the names saved in this session.'));
+    s.exercises.forEach(function(ex){
+      var card = holder.appendChild(el('section', 'card session-item'));
+      card.appendChild(el('h3', null, SessionRules.exerciseName(ex, library)));
+      if(ex.target) card.appendChild(el('p', 'muted', 'Target ' + ex.target.sets + ' × ' + ex.target.reps));
+      var table = card.appendChild(el('table', 'set-table'));
+      var hr = table.appendChild(el('thead')).appendChild(el('tr'));
+      ['Set', 'Done', 'Reps', 'Load', 'Time'].forEach(function(h){ var th = hr.appendChild(el('th', null, h)); th.scope = 'col'; });
+      var body = table.appendChild(el('tbody'));
+      ex.sets.forEach(function(set, i){
+        var tr = body.appendChild(el('tr', set.done ? null : 'not-done'));
+        var th = tr.appendChild(el('th', null, String(i + 1))); th.scope = 'row';
+        tr.appendChild(el('td', null, set.done ? '✓ Done' : 'Not done'));
+        tr.appendChild(el('td', null, set.done && set.reps != null ? String(set.reps) : '—'));
+        tr.appendChild(el('td', null, set.done ? loadText(set.load) : '—'));
+        tr.appendChild(el('td', null, typeof set.durationMs === 'number' ? fmtDur(set.durationMs) : '—'));
+      });
+    });
+  }
+
+  function setHeader(backHref, backText, heading){
+    back.href = backHref; back.textContent = backText;
+    title.textContent = heading; document.title = heading + ' — Workout Planner';
+  }
+  /* Each read resolves to a function that draws its result, so the page can drop a read that a newer view replaced */
+  function readList(){
+    return storage.sessions.list().then(function(result){
+      return function(){
+        setHeader('./', '← All plans and exercises', 'History');
+        if(result.ok) renderList(result.sessions);
+        else { console.error('Reading History failed', result.error); show('readError'); }
+      };
+    });
+  }
+  function readDetails(id){
+    return Promise.all([storage.sessions.get(id), loadLibrary()]).then(function(results){
+      return function(){
+        setHeader('#', '← History', 'Session');
+        var result = results[0];
+        if(!result.ok){ console.error('Reading the session failed', result.error); show('readError'); }
+        else if(!result.session) show('notFound');
+        else renderDetails(result.session, results[1]);
+      };
+    });
+  }
+  function sessionIdInHash(){
+    var m = /^#session=(.+)$/.exec(location.hash);
+    return m ? decodeURIComponent(m[1]) : null;
+  }
+  var listScroll = 0, openedFromList = false, latest = 0;
+  function route(fromHashChange){
+    var id = sessionIdInHash(), mine = ++latest;
+    if(fromHashChange && id){ listScroll = window.scrollY; openedFromList = true; }
+    if(!id) openedFromList = false;
+    holder.textContent = ''; holder.appendChild(el('p', 'muted', 'Loading…'));
+    (id ? readDetails(id) : readList()).then(function(draw){
+      if(mine !== latest) return; /* the person has already moved on */
+      draw();
+      if(!fromHashChange) return;
+      window.scrollTo(0, id ? 0 : listScroll); /* back to the list lands where the person left it */
+      if(id) title.focus({ preventScroll: true });
+    }).catch(function(e){ console.error('Showing History failed', e); if(mine === latest) show('readError'); });
+  }
+  /* Back to the list goes back in the browser's history, so Back or a swipe afterwards doesn't return to the details.
+     Opened straight at a session's address, there is no list to go back to, so the link opens it. */
+  back.addEventListener('click', function(e){
+    if(sessionIdInHash() && openedFromList){ e.preventDefault(); history.back(); }
+  });
+
   if(!storage.previewOn()){ show('previewOff'); return; }
-  pagePreview.unsavedRetried.then(storage.sessions.list).then(function(result){ /* after unsaved sessions are retried, so they show */
-    if(result.ok) render(result.sessions);
-    else { console.error('Reading History failed', result.error); show('readError'); }
+  pagePreview.unsavedRetried.then(function(){ /* after unsaved sessions are retried, so they show */
+    route(false);
+    window.addEventListener('hashchange', function(){ route(true); });
   });
 })();
 </script>
