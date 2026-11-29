@@ -233,7 +233,7 @@
       yes.disabled = keep.disabled = true; yes.textContent = 'Deleting…'; message.textContent = '';
       storage.sessions.remove(s.id, new Date().toISOString()).then(function(result){
         if(mine !== latest) return; /* the person has already moved on */
-        if(result.ok){ storage.correctionDrafts.clear(s.id); listNotice = 'Session deleted.'; backToList(); return; }
+        if(result.ok){ listNotice = 'Session deleted.'; backToList(); return; } /* storage drops its draft too */
         console.error('Deleting the session failed', result.error);
         yes.disabled = keep.disabled = false; yes.textContent = 'Delete';
         message.textContent = 'The session couldn’t be deleted, so it is still in History. Try Delete again, or Keep it.';
@@ -252,8 +252,8 @@
     correctBtn.hidden = true;
     var box = head.appendChild(el('div', 'notice draft-offer'));
     box.setAttribute('role', 'status');
-    var when = new Date(found.draft.savedAt).toLocaleString(undefined, { weekday: 'short', hour: 'numeric', minute: '2-digit' });
-    box.appendChild(el('p', null, 'You have unsaved corrections from ' + when + '.'));
+    var savedWhen = new Date(found.draft.savedAt).toLocaleString(undefined, { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+    box.appendChild(el('p', null, 'You have unsaved corrections from ' + savedWhen + '.'));
     var actions = box.appendChild(el('div', 'edit-actions'));
     actions.appendChild(button('pill-btn primary', 'Resume', function(){ renderDetails(s, library, true, null, found.draft.sets); focusFirstInput(); }));
     actions.appendChild(button('pill-btn', 'Discard', function(){ storage.correctionDrafts.clear(s.id); head.removeChild(box); correctBtn.hidden = false; correctBtn.focus(); }));
@@ -291,12 +291,16 @@
     var saving = false;
     confirming(null);
     discardActions.hidden = true;
-    /* Fields can't change while a question is open, so the answer is about what was asked */
-    function lockFields(locked){
+    /* Every control of every set: done, weight or band, and the fields */
+    function controls(){
+      var all = [];
       rows.forEach(function(row){
-        [row.check, row.kind].concat(row.inputs.map(function(it){ return it.input; })).forEach(function(input){ if(input) input.disabled = locked; });
+        [row.check, row.kind].concat(row.inputs.map(function(it){ return it.input; })).forEach(function(c){ if(c) all.push(c); });
       });
+      return all;
     }
+    /* Fields can't change while a question is open, so the answer is about what was asked */
+    function lockFields(locked){ controls().forEach(function(c){ c.disabled = locked; }); }
     /* What the fields hold, to tell whether anything was edited */
     function entries(){
       return rows.map(function(row){
@@ -317,16 +321,15 @@
       row.update();
     });
     /* Kept on the device as the person types, so closing or reloading the page loses nothing (iPhone doesn't warn) */
-    function keepDraft(){
-      if(snapshot() === initial) storage.correctionDrafts.clear(s.id);
-      else storage.correctionDrafts.save({ sessionId: s.id, basedOn: s.updatedAt, savedAt: Date.now(), sets: entries() });
+    /* savingAs: the updatedAt of the correction being saved, so a save that finishes after the page has moved on
+       (or reloaded) drops the draft rather than leave it to look like someone else's change */
+    function keepDraft(savingAs){
+      if(snapshot() === initial){ storage.correctionDrafts.clear(s.id); return; }
+      var draft = { sessionId: s.id, sessionUpdatedAt: s.updatedAt, savedAt: Date.now(), sets: entries() };
+      if(typeof savingAs === 'string') draft.savingAs = savingAs;
+      storage.correctionDrafts.save(draft); /* a draft that can't be kept is only a lost safety net: typing goes on */
     }
-    rows.forEach(function(row){
-      [row.check, row.kind].concat(row.inputs.map(function(it){ return it.input; })).forEach(function(input){
-        if(!input) return;
-        input.addEventListener('input', keepDraft); input.addEventListener('change', keepDraft);
-      });
-    });
+    controls().forEach(function(c){ c.addEventListener('input', keepDraft); c.addEventListener('change', keepDraft); });
     /* Edits that would be lost. Once Save changes is tapped they are being saved instead (see savesUnderway). */
     function dirty(){ return !saving && (!!pending || snapshot() !== initial); }
     startEditing({
@@ -406,8 +409,10 @@
       var mine = latest;
       confirmSave.disabled = keepEditing.disabled = confirmCancel.disabled = true; confirmSave.textContent = 'Saving…';
       saving = true; savesUnderway++;
+      keepDraft(record.updatedAt);
       storage.sessions.correct(record).then(function(saved){
         saving = false; savesUnderway--;
+        if(saved.ok) storage.correctionDrafts.clear(s.id); /* even if the person has moved on */
         if(mine !== latest){ /* the person has already moved on: a failure still mustn't pass unsaid */
           if(!saved.ok){
             console.error('Saving the correction failed', saved.error);
@@ -415,7 +420,7 @@
           }
           return;
         }
-        if(saved.ok){ storage.correctionDrafts.clear(s.id); endEditing(); renderDetails(record, library, false, 'Correction saved.'); title.focus({ preventScroll: true }); window.scrollTo(0, 0); return; }
+        if(saved.ok){ endEditing(); renderDetails(record, library, false, 'Correction saved.'); title.focus({ preventScroll: true }); window.scrollTo(0, 0); return; }
         console.error('Saving the correction failed', saved.error);
         confirmSave.disabled = keepEditing.disabled = confirmCancel.disabled = false; confirmSave.textContent = 'Save changes';
         confirming(null);

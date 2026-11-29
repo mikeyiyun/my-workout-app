@@ -38,52 +38,78 @@
       catch(e){ return { ok: false, error: e }; }
     }
 
+    var drafts = correctionDrafts(local);
+    var sessions = sessionsApi(options.sessions, unsavedSessions(local));
+    /* A deleted session's draft goes too, whichever tab it was made in */
+    var removeSession = sessions.remove;
+    sessions.remove = function(id, now){
+      return removeSession(id, now).then(function(result){ if(result.ok) drafts.clear(id); return result; });
+    };
     return { saveActiveSession: saveActiveSession, loadActiveSession: loadActiveSession, previewOn: previewOn, setPreview: setPreview,
-      sessions: sessionsApi(options.sessions, unsavedSessions(local)), correctionDrafts: correctionDrafts(local) };
+      sessions: sessions, correctionDrafts: drafts };
+  }
+
+  /* An object kept as JSON under one localStorage key. Reading never throws: blocked or damaged storage reads as empty.
+     write(all) -> true if stored; an empty object removes the key. */
+  function storedMap(local, key){
+    return {
+      read: function(){
+        try{
+          var all = JSON.parse(local.getItem(key));
+          return all && typeof all === 'object' ? all : {};
+        }catch(e){ return {}; }
+      },
+      write: function(all){
+        try{
+          if(Object.keys(all).length) local.setItem(key, JSON.stringify(all));
+          else local.removeItem(key);
+          return true;
+        }catch(e){ return false; }
+      }
+    };
   }
 
   /* Corrections not yet saved, as entered, keyed by session ID, in localStorage: kept as the person types,
      so closing or reloading the page (which iPhone gives no warning of) loses nothing.
-     draft: { sessionId, basedOn: the session's updatedAt when the correction started, savedAt: ms, sets: [...] }.
+     draft: { sessionId, sessionUpdatedAt: the session's updatedAt when the correction started, savedAt: ms,
+       savingAs: the updatedAt the correction will have once saved (set when Save changes is tapped), sets: [...] }.
      A draft is offered for 7 days, and only for the version of the session it was made from. */
-  var DRAFTS_KEY = 'workout:correction-drafts', DRAFT_DAYS = 7;
+  var DRAFT_MS = 7 * 24 * 60 * 60 * 1000;
   function correctionDrafts(local){
-    function read(){
-      try{
-        var all = JSON.parse(local.getItem(DRAFTS_KEY));
-        return all && typeof all === 'object' ? all : {};
-      }catch(e){ return {}; }
+    var map = storedMap(local, 'workout:correction-drafts');
+    /* Either way, so a clock that was ahead can't keep a draft longer */
+    function expired(draft, now){ return !draft || !(Math.abs(now - draft.savedAt) <= DRAFT_MS); }
+    function drop(sessionId){
+      var all = map.read();
+      if(!(sessionId in all)) return true;
+      delete all[sessionId];
+      return map.write(all);
     }
-    function write(all){
-      try{
-        if(Object.keys(all).length) local.setItem(DRAFTS_KEY, JSON.stringify(all));
-        else local.removeItem(DRAFTS_KEY);
-        return { ok: true };
-      }catch(e){ return { ok: false, error: e }; }
-    }
-    function expired(draft, now){ return !draft || !(now - draft.savedAt <= DRAFT_DAYS * 24 * 60 * 60 * 1000); }
     return {
-      /* Keeps the draft in place of any earlier one for its session, and drops drafts that have expired */
+      /* Keeps the draft in place of any earlier one for its session, and drops drafts that have expired.
+         If it can't be kept (storage full, say), the earlier one goes too, so older entries are never offered. */
       save: function(draft){
-        var all = read();
+        var all = map.read();
         Object.keys(all).forEach(function(id){ if(expired(all[id], draft.savedAt)) delete all[id]; });
         all[draft.sessionId] = draft;
-        return write(all);
+        if(map.write(all)) return { ok: true };
+        drop(draft.sessionId);
+        return { ok: false, error: new Error('The correction draft couldn’t be kept on this device') };
       },
-      /* The draft for this version of the session (updatedAt), or null. One that has expired, or was made from
-         another version of the session, is removed; stale: true says it was made from another version. */
+      /* The draft for this version of the session (updatedAt), or null. One that has expired, was saved
+         (its savingAs is now the session's updatedAt), or was made from another version is removed;
+         stale: true says it was made from another version, so the person can be told. Removing is best effort:
+         a draft that can't be removed is still never offered for another version. */
       load: function(sessionId, updatedAt, now){
-        var all = read(), found = all[sessionId];
+        var found = map.read()[sessionId];
         if(!found) return { draft: null, stale: false };
-        var stale = found.basedOn !== updatedAt, gone = expired(found, now);
-        if(!stale && !gone) return { draft: found, stale: false };
-        delete all[sessionId]; write(all);
-        return { draft: null, stale: stale && !gone };
+        var saved = found.savingAs === updatedAt, stale = found.sessionUpdatedAt !== updatedAt;
+        if(!saved && !stale && !expired(found, now)) return { draft: found, stale: false };
+        drop(sessionId);
+        return { draft: null, stale: stale && !saved && !expired(found, now) };
       },
       clear: function(sessionId){
-        var all = read();
-        if(!(sessionId in all)) return;
-        delete all[sessionId]; write(all);
+        return drop(sessionId) ? { ok: true } : { ok: false, error: new Error('The correction draft couldn’t be removed') };
       }
     };
   }
@@ -92,23 +118,11 @@
      so a session is stored even if the page closes while the History save is still going. */
   var UNSAVED_KEY = 'workout:unsaved-sessions';
   function unsavedSessions(local){
-    function read(){
-      try{
-        var all = JSON.parse(local.getItem(UNSAVED_KEY));
-        return all && typeof all === 'object' ? all : {};
-      }catch(e){ return {}; }
-    }
-    function write(all){
-      try{
-        if(Object.keys(all).length) local.setItem(UNSAVED_KEY, JSON.stringify(all));
-        else local.removeItem(UNSAVED_KEY);
-        return true;
-      }catch(e){ return false; }
-    }
+    var map = storedMap(local, UNSAVED_KEY);
     return {
-      store: function(record){ var all = read(); all[record.id] = record; return write(all); },
-      release: function(id){ var all = read(); delete all[id]; write(all); },
-      all: function(){ var all = read(); return Object.keys(all).map(function(id){ return all[id]; }); }
+      store: function(record){ var all = map.read(); all[record.id] = record; return map.write(all); },
+      release: function(id){ var all = map.read(); delete all[id]; map.write(all); },
+      all: function(){ var all = map.read(); return Object.keys(all).map(function(id){ return all[id]; }); }
     };
   }
 

@@ -477,7 +477,7 @@ test('storage refuses a correction that retimes a done set, adds a set, changes 
 
 const DAY = 24 * 60 * 60 * 1000;
 function draft(sessionId, fields) {
-  return { sessionId, basedOn: '2026-11-28T18:05:00.000Z', savedAt: NOW,
+  return { sessionId, sessionUpdatedAt: '2026-11-28T18:05:00.000Z', savedAt: NOW,
     sets: [{ exercise: 0, set: 0, done: true, kind: null, values: { reps: '9', weight: '140' } }], ...fields };
 }
 
@@ -492,7 +492,7 @@ test('a correction draft is kept on the device, read back after a reload, and cl
   assert.deepEqual(reloaded.correctionDrafts.load('a', '2026-11-28T18:05:00.000Z', NOW + DAY), { draft: draft('a'), stale: false });
   for (const key of local.keys()) assert.match(key, /^workout/);
 
-  reloaded.correctionDrafts.clear('a');
+  assert.deepEqual(reloaded.correctionDrafts.clear('a'), { ok: true });
   assert.deepEqual(reloaded.correctionDrafts.load('a', '2026-11-28T18:05:00.000Z', NOW), { draft: null, stale: false });
   assert.equal(reloaded.correctionDrafts.load('b', '2026-11-28T18:05:00.000Z', NOW).draft.sessionId, 'b');
 });
@@ -532,6 +532,53 @@ test('with no browser storage, drafts report failure and are never offered, and 
     const storage = WorkoutStorage.create({ local });
     assert.equal(storage.correctionDrafts.save(draft('a')).ok, false);
     assert.deepEqual(storage.correctionDrafts.load('a', '2026-11-28T18:05:00.000Z', NOW), { draft: null, stale: false });
-    storage.correctionDrafts.clear('a');
+    assert.equal(storage.correctionDrafts.clear('a').ok, true); /* nothing there to clear */
   }
+});
+
+test('a draft whose correction was saved, even after the page moved on or reloaded, is dropped without a message', () => {
+  const storage = WorkoutStorage.create({ local: memoryLocal() });
+  storage.correctionDrafts.save(draft('a', { savingAs: '2026-11-29T09:00:00.000Z' })); /* Save changes was tapped */
+
+  assert.deepEqual(storage.correctionDrafts.load('a', '2026-11-29T09:00:00.000Z', NOW), { draft: null, stale: false });
+  assert.deepEqual(storage.correctionDrafts.load('a', '2026-11-29T09:00:00.000Z', NOW), { draft: null, stale: false }); /* gone */
+});
+
+test('a draft whose save failed is still offered', () => {
+  const storage = WorkoutStorage.create({ local: memoryLocal() });
+  storage.correctionDrafts.save(draft('a', { savingAs: '2026-11-29T09:00:00.000Z' }));
+
+  assert.equal(storage.correctionDrafts.load('a', '2026-11-28T18:05:00.000Z', NOW).draft.sessionId, 'a');
+});
+
+test('deleting a session drops its draft, whichever tab the draft was made in', async () => {
+  const local = memoryLocal();
+  const store = WorkoutStorage.memorySessions();
+  const storage = WorkoutStorage.create({ local, sessions: store });
+  await storage.sessions.add(sessionRecord('a', '2026-11-28T18:05:00.000Z'));
+  WorkoutStorage.create({ local, sessions: store }).correctionDrafts.save(draft('a')); /* another tab */
+
+  await storage.sessions.remove('a', '2026-11-29T09:00:00.000Z');
+
+  assert.equal(local.raw('workout:correction-drafts'), undefined);
+});
+
+test('a draft that cannot be saved (storage full) removes the older draft for that session, so old entries are never offered', () => {
+  const local = memoryLocal();
+  const storage = WorkoutStorage.create({ local });
+  storage.correctionDrafts.save(draft('a'));
+  const setItem = local.setItem;
+  local.setItem = (key, value) => { if (value.length > 300) throw new Error('QuotaExceededError'); setItem(key, value); };
+
+  const bigger = draft('a', { savedAt: NOW + 1, sets: [{ exercise: 0, set: 0, done: true, kind: null, values: { reps: '9'.repeat(400) } }] });
+  assert.equal(storage.correctionDrafts.save(bigger).ok, false);
+
+  assert.deepEqual(storage.correctionDrafts.load('a', '2026-11-28T18:05:00.000Z', NOW + 2), { draft: null, stale: false });
+});
+
+test('a draft saved with the clock ahead is not kept past 7 days by it', () => {
+  const storage = WorkoutStorage.create({ local: memoryLocal() });
+  storage.correctionDrafts.save(draft('a', { savedAt: NOW + 30 * DAY }));
+
+  assert.deepEqual(storage.correctionDrafts.load('a', '2026-11-28T18:05:00.000Z', NOW), { draft: null, stale: false });
 });
