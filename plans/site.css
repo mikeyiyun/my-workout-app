@@ -1,10 +1,10 @@
 /* Shared by the home page and the exercise catalog */
 :root{
   --bg:#f6f6f1; --surface:#ffffff; --surface2:#eef0e6; --ink:#171a15; --muted:#5c6257; --line:#dde0d2;
-  --accent:#2f6b1e; --shadow:0 10px 30px rgba(23,26,21,.08);
+  --accent:#2f6b1e; --accent-ink:#ffffff; --shadow:0 10px 30px rgba(23,26,21,.08);
 }
 @media (prefers-color-scheme: dark){
-  :root{ --bg:#12140f; --surface:#1b1e17; --surface2:#23271e; --ink:#f0f2e9; --muted:#a9afa0; --line:#333829; --accent:#9bc53d; --shadow:0 10px 30px rgba(0,0,0,.35); }
+  :root{ --bg:#12140f; --surface:#1b1e17; --surface2:#23271e; --ink:#f0f2e9; --muted:#a9afa0; --line:#333829; --accent:#9bc53d; --accent-ink:#12140f; --shadow:0 10px 30px rgba(0,0,0,.35); }
 }
 *{box-sizing:border-box}
 [hidden]{display:none !important}
@@ -20,7 +20,10 @@ h3{margin:0;font-size:1.15rem;line-height:1.2}
 .notice{margin:8px 0;padding:10px 14px;border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:10px;background:var(--surface);font-weight:600}
 .notice:empty{display:none}
 /* History */
-#resume a{display:block;padding:4px 0}
+/* The main action, styled like the workout page's Start Workout button */
+.big-btn{display:flex;align-items:center;justify-content:center;width:100%;max-width:420px;min-height:54px;padding:8px 18px;border-radius:999px;background:var(--accent);color:var(--accent-ink);font-size:1.15rem;font-weight:800;text-decoration:none}
+.resume{margin:4px 0 18px}
+.resume p{margin:6px 0 14px;max-width:420px;text-align:center;color:var(--muted);font-weight:600}
 .empty-state{padding:22px 18px;margin:10px 0}
 .empty-state p{margin:6px 0 0;color:var(--muted)}
 .card{background:var(--surface);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow);overflow:hidden}
