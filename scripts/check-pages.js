@@ -40,8 +40,26 @@ for (const file of files(APP)) {
   }
 }
 
+/* Every page loads the app's own scripts and stylesheet with one shared ?v= version. Browsers (and GitHub Pages,
+   for 10 minutes) keep files they have seen, so without it a new page can run with an old script after publishing.
+   Change the version on every page whenever an app .js or .css file changes. */
+const versions = new Map();
+for (const file of files(APP).filter((f) => f.endsWith('.html'))) {
+  const name = path.relative(path.join(__dirname, '..'), file);
+  const html = fs.readFileSync(file, 'utf8');
+  for (const m of html.matchAll(/<(?:script[^>]*\ssrc|link[^>]*\shref)="([^"]+\.(?:js|css)(?:\?[^"]*)?)"/g)) {
+    if (/^https?:/.test(m[1])) continue;
+    const v = /\?v=([^&"]+)$/.exec(m[1]);
+    if (!v) problems.push(`${name}: ${m[1]} needs the app version, such as ${m[1]}?v=1`);
+    else versions.set(v[1], (versions.get(v[1]) || []).concat(`${name}: ${m[1]}`));
+  }
+}
+if (versions.size > 1) {
+  problems.push('Pages use different app versions; use one everywhere:\n  ' + [...versions.values()].map((l) => l[0]).join('\n  '));
+}
+
 if (problems.length) {
   console.error(problems.join('\n'));
   process.exit(1);
 }
-console.log('OK: every script parses, and only storage.js touches browser storage');
+console.log('OK: every script parses, only storage.js touches browser storage, and every page loads the same app version');
