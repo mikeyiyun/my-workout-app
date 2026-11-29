@@ -251,13 +251,49 @@
     question.setAttribute('role', 'status');
     var actions = bar.appendChild(el('div', 'edit-actions'));
     var save = actions.appendChild(button('pill-btn primary', 'Save', onSave));
-    var cancel = actions.appendChild(button('pill-btn', 'Cancel', function(){ renderDetails(s, library, false); title.focus(); }));
+    var cancel = actions.appendChild(button('pill-btn', 'Cancel', onCancel));
     var confirmActions = bar.appendChild(el('div', 'edit-actions'));
     var confirmSave = confirmActions.appendChild(button('pill-btn primary', 'Save changes', function(){ store(pending); }));
     var keepEditing = confirmActions.appendChild(button('pill-btn', 'Keep editing', function(){ confirming(null); save.focus(); }));
-    var confirmCancel = confirmActions.appendChild(button('pill-btn', 'Cancel', function(){ renderDetails(s, library, false); title.focus(); }));
+    var confirmCancel = confirmActions.appendChild(button('pill-btn', 'Cancel', onCancel));
+    var discardActions = bar.appendChild(el('div', 'edit-actions'));
+    discardActions.appendChild(button('pill-btn danger', 'Discard changes', function(){ var go = onDiscard; onDiscard = null; go(); }));
+    var keepChanges = discardActions.appendChild(button('pill-btn', 'Keep editing', function(){ asking(null); }));
     var pending = null; /* the checked correction waiting to be confirmed */
+    var onDiscard = null; /* where to go once the person agrees to discard their changes */
+    var saving = false;
     confirming(null);
+    discardActions.hidden = true;
+    /* What the fields hold, to tell whether anything was edited */
+    function snapshot(){
+      return JSON.stringify(rows.map(function(row){
+        return [row.check.checked, row.kind && row.kind.value].concat(row.inputs.map(function(it){ return it.input.value; }));
+      }));
+    }
+    var initial = snapshot();
+    startEditing({
+      sessionId: s.id,
+      /* Edits that would be lost. Once Save changes is tapped they are being saved, so nothing is lost by leaving. */
+      dirty: function(){ return !saving && (!!pending || snapshot() !== initial); },
+      ask: asking
+    });
+    /* Asks before edits are lost: then is where to go once discarded, or null to go back to editing */
+    function asking(then){
+      onDiscard = then;
+      discardActions.hidden = !then;
+      if(then){
+        actions.hidden = confirmActions.hidden = true;
+        question.textContent = 'Discard your changes? They haven’t been saved.';
+        keepChanges.focus();
+      }else{
+        confirming(pending);
+        (pending ? confirmSave : save).focus();
+      }
+    }
+    function onCancel(){
+      function leave(){ endEditing(); renderDetails(s, library, false); title.focus(); }
+      if(editGuard && editGuard.dirty()) asking(leave); else leave();
+    }
     /* text: the message, or '' for none. lines: details listed under it. */
     function showProblems(text, lines){
       message.textContent = text;
@@ -306,7 +342,7 @@
         if(bad){ bad.focus({ preventScroll: true }); bad.scrollIntoView({ block: 'center' }); } /* clear of the Save bar */
         return;
       }
-      if(!result.changed){ renderDetails(s, library, false, 'Nothing was changed.'); title.focus(); return; }
+      if(!result.changed){ endEditing(); renderDetails(s, library, false, 'Nothing was changed.'); title.focus(); return; }
       showProblems('');
       confirming(result.record);
       confirmSave.focus();
@@ -314,9 +350,11 @@
     function store(record){
       var mine = latest;
       confirmSave.disabled = keepEditing.disabled = confirmCancel.disabled = true; confirmSave.textContent = 'Saving…';
+      saving = true;
       storage.sessions.correct(record).then(function(saved){
+        saving = false;
         if(mine !== latest) return; /* the person has already moved on */
-        if(saved.ok){ renderDetails(record, library, false, 'Correction saved.'); title.focus({ preventScroll: true }); window.scrollTo(0, 0); return; }
+        if(saved.ok){ endEditing(); renderDetails(record, library, false, 'Correction saved.'); title.focus({ preventScroll: true }); window.scrollTo(0, 0); return; }
         console.error('Saving the correction failed', saved.error);
         confirmSave.disabled = keepEditing.disabled = confirmCancel.disabled = false; confirmSave.textContent = 'Save changes';
         confirming(null);
@@ -363,8 +401,25 @@
     if(openedFromList) history.back();
     else location.replace('#');
   }
+  /* While a correction is open: editGuard is { sessionId, dirty(), ask(then) }, or null.
+     Opening one adds a history entry at the same address, so Back or a swipe back lands on it first and can be caught.
+     Every way out (Cancel, the back link, Back, a swipe, reload or closing) asks before edits are lost. */
+  var editGuard = null, ignorePop = false;
+  function startEditing(guard){ editGuard = guard; history.pushState({ correcting: true }, '', location.href); }
+  /* The correction ends and the session stays shown: its history entry goes */
+  function endEditing(){
+    editGuard = null;
+    if(history.state && history.state.correcting){ ignorePop = true; history.back(); }
+  }
+  /* The correction ends by going to the list, past its history entry too */
+  function leaveEditingToList(){
+    editGuard = null;
+    if(openedFromList) history.go(-2);
+    else location.replace('#');
+  }
   function route(fromHashChange){
     var id = sessionIdInHash(), mine = ++latest;
+    editGuard = null; /* a new view ends any correction */
     if(fromHashChange && id){ listScroll = window.scrollY; openedFromList = true; }
     if(!id) openedFromList = false;
     holder.textContent = ''; holder.appendChild(el('p', 'muted', 'Loading…'));
@@ -380,8 +435,31 @@
   /* Back to the list goes back in the browser's history, so Back or a swipe afterwards doesn't return to the details.
      Opened straight at a session's address, there is no list to go back to, so the link opens it. */
   back.addEventListener('click', function(e){
+    if(editGuard){
+      e.preventDefault();
+      if(editGuard.dirty()) editGuard.ask(leaveEditingToList); else leaveEditingToList();
+      return;
+    }
     if(sessionIdInHash() && openedFromList){ e.preventDefault(); history.back(); }
   });
+  /* Back or a swipe back while correcting lands on the session's own entry, so the page is still here to ask */
+  window.addEventListener('popstate', function(){
+    if(ignorePop){ ignorePop = false; return; }
+    var guard = editGuard;
+    if(!guard) return;
+    editGuard = null;
+    if(guard.sessionId !== sessionIdInHash()) return; /* went further back at once: the new address shows its page */
+    if(!guard.dirty()){ backToList(); return; }
+    editGuard = guard;
+    history.pushState({ correcting: true }, '', location.href); /* stay, and ask */
+    guard.ask(leaveEditingToList);
+  });
+  /* Reload or closing: browsers show their own question, and only if there are edits to lose */
+  window.addEventListener('beforeunload', function(e){
+    if(editGuard && editGuard.dirty()){ e.preventDefault(); e.returnValue = ''; }
+  });
+  /* Reloaded while correcting: the correction is gone, so its history entry goes too */
+  if(history.state && history.state.correcting){ ignorePop = true; history.back(); }
 
   if(!storage.previewOn()){ show('previewOff'); return; }
   pagePreview.unsavedRetried.then(function(){ /* after unsaved sessions are retried, so they show */
