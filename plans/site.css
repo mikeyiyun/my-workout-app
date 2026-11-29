@@ -21,9 +21,11 @@ h3{margin:0;font-size:1.15rem;line-height:1.2}
 .notice:empty{display:none}
 /* History */
 /* The main action, styled like the workout page's Start Workout button */
-.big-btn{display:flex;align-items:center;justify-content:center;width:100%;max-width:420px;min-height:54px;padding:8px 18px;border-radius:999px;background:var(--accent);color:var(--accent-ink);font-size:1.15rem;font-weight:800;text-decoration:none}
-.resume{margin:4px 0 18px}
-.resume p{margin:6px 0 14px;max-width:420px;text-align:center;color:var(--muted);font-weight:600}
+.big-btn{display:flex;flex-direction:column;align-items:center;justify-content:center;width:100%;max-width:420px;min-height:54px;padding:8px 18px;border-radius:999px;background:var(--accent);color:var(--accent-ink);font-size:1.15rem;font-weight:800;line-height:1.2;text-decoration:none}
+.big-btn small{font-size:.8rem;font-weight:600;opacity:.85}
+/* Floats at the top of the screen while the page scrolls, like the workout page's timer bar */
+.resume{position:sticky;top:calc(8px + env(safe-area-inset-top));z-index:20;margin:0 0 14px}
+.resume .big-btn{margin:0 auto;box-shadow:0 8px 24px rgba(0,0,0,.22)}
 .empty-state{padding:22px 18px;margin:10px 0}
 .empty-state p{margin:6px 0 0;color:var(--muted)}
 .card{background:var(--surface);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow);overflow:hidden}

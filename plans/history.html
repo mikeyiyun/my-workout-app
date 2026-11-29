@@ -11,9 +11,9 @@
 </head>
 <body>
 <main class="wrap">
+  <div id="resume" class="resume" hidden></div>
   <a href="./">← All plans and exercises</a>
   <h1>History</h1>
-  <div id="resume" class="resume" hidden></div>
   <div id="history">
     <section class="card empty-state">
       <h3>No history yet</h3>
@@ -40,8 +40,8 @@
       var link = resume.appendChild(document.createElement('a'));
       link.className = 'big-btn';
       link.href = plan.url + '#workout';
-      link.textContent = 'Return to workout →'; /* same words as the Plan tab; the clock stays paused until Resume */
-      resume.appendChild(document.createElement('p')).textContent = plan.title;
+      link.appendChild(document.createElement('span')).textContent = 'Return to workout →'; /* same words as the Plan tab; the clock stays paused until Resume */
+      link.appendChild(document.createElement('small')).textContent = plan.title;
       resume.hidden = false;
     });
   }).catch(function(){ /* the home link still leads back to every plan */ });
