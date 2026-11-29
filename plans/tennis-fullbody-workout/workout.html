@@ -236,6 +236,11 @@
   .back-link{border:0;background:transparent;color:var(--accent);font:inherit;font-weight:700;cursor:pointer;padding:0;margin-top:14px}
   .phase-timer{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:14px;border-top:1px dashed var(--line);padding-top:12px}
   .phase-timer.timing .clock-display{background:var(--lime);color:var(--lime-ink)}
+  /* On a phone the timer and its two buttons need the whole row. The section heading above already names
+     the phase, so the label is kept for screen readers only. */
+  @media(max-width:480px){
+    .phase-timer .clock-label{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+  }
   .finish-bar{text-align:center;margin:22px 0}
   .phase-times{display:flex;gap:10px 28px;flex-wrap:wrap;margin:14px 0 0}
   .phase-times dt{font-size:.75rem;font-weight:800;text-transform:uppercase;letter-spacing:.07em;color:var(--muted)}
