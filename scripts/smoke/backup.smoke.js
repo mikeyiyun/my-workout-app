@@ -272,6 +272,41 @@ async function main() {
     await context.close();
   });
 
+  /* Ticket 13: sessions deleted here that a backup holds come back only when the person ticks to bring them back */
+  await check('a deleted session stays deleted unless Bring back deleted sessions is ticked, and then comes back and is listed', async () => {
+    const deletedLater = session('deleted-later', '2026-11-15T18:05:00.000Z');
+    const { context, page } = await device([KEPT, { id: deletedLater.id, updatedAt: '2026-11-25T09:00:00.000Z', deletedAt: '2026-11-25T09:00:00.000Z' }]);
+    const file = backupFile([KEPT, deletedLater]);
+    await chooseFile(page, file);
+    const preview = page.locator('.restore-preview');
+    await preview.waitFor();
+    const box = page.getByRole('checkbox', { name: 'Bring back deleted sessions' });
+    assert.equal(await box.isChecked(), false, 'off by default');
+    assert.match(await preview.innerText(), /holds 1 session deleted on this device since/);
+    assert.match(await preview.innerText(), /2 sessions left unchanged/);
+    await box.check();
+    assert.match(await preview.innerText(), /1 deleted session brought back/);
+    assert.match(await preview.innerText(), /1 session left unchanged/);
+    await box.uncheck();
+    assert.doesNotMatch(await preview.innerText(), /brought back/);
+    await page.getByRole('button', { name: 'Restore', exact: true }).click();
+    await page.getByText(/no session shown in History changed/).waitFor();
+    assert.equal(await page.locator('.session-list .session-item').count(), 2, 'kept and waiting; the deleted one stays deleted');
+    await chooseFile(page, file);
+    await preview.waitFor();
+    await page.getByRole('checkbox', { name: 'Bring back deleted sessions' }).check();
+    await page.getByRole('button', { name: 'Restore', exact: true }).click();
+    await page.getByText(/1 deleted session brought back and 1 session left unchanged/).waitFor();
+    assert.equal(await page.locator('.session-list .session-item').count(), 3, 'the deleted one is listed again');
+    const back = (await historyAll(page)).find((r) => r.id === deletedLater.id);
+    assert.deepEqual({ ...back, updatedAt: null }, { ...deletedLater, updatedAt: null });
+    assert.ok(back.updatedAt > '2026-11-25T09:00:00.000Z', 'changed after its marker');
+    await chooseFile(page, file);
+    await preview.waitFor();
+    assert.equal(await page.getByRole('checkbox', { name: 'Bring back deleted sessions' }).count(), 0, 'nothing left to bring back');
+    await context.close();
+  });
+
   await check('with the preview off, History offers no backup', async () => {
     const context = await browser.newContext();
     const page = await context.newPage();

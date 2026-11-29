@@ -28,3 +28,4 @@ can't be used is rejected with its reason shown as text, a valid one shows the c
 Restore merges a file into History (added, updated, deleted, moved to the current plan ID) and says what changed;
 the same file again changes nothing; and a backup downloaded, then restored after clearing site storage, brings every
 session and deletion marker back, while an invalid file changes nothing.
+A session deleted here stays deleted unless Bring back deleted sessions is ticked, and then comes back and is listed.

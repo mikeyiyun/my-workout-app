@@ -126,26 +126,29 @@
 
   /* imported: the records of a file that passed check. current: every record in History here, deletion markers
      included (storage's exportAll). moves: the plan rules' move list (PlanRules.moves), [] if the plan index didn't load.
+     options: { bringBack: true to bring back sessions deleted here that the file holds, now: ms, the time of the restore }.
      Merges by ID: a new ID is added; for a matching ID the later updatedAt wins; an equal one keeps what is here.
      Imported sessions under a plan's former ID are moved to its current ID first; recorded titles are kept.
-     -> { counts: { added, updated, deleted, unchanged }, writes: the records to store, in file order }.
+     -> { counts: { added, updated, deleted, broughtBack, unchanged }, writes: the records to store, in file order,
+     canBringBack: how many sessions deleted here the file holds that would stay deleted without bringBack }.
      Counts are of what History shows: a session that wins is updated (or comes back, if it was deleted here),
      a marker that wins over a session here deletes it, and a marker for a session not shown here changes nothing shown,
      though it is still written, so that session stays deleted if a later restore brings it.
      Neither list given is changed. */
-  function compare(imported, current, moves){
-    var here = {}, counts = newCounts(), writes = [];
+  function compare(imported, current, moves, options){
+    var here = {}, counts = newCounts(), writes = [], canBringBack = 0;
     current.forEach(function(record){ here[record.id] = record; });
     underCurrentPlanIds(imported, moves).forEach(function(record){
       var mine = Object.prototype.hasOwnProperty.call(here, record.id) ? here[record.id] : null;
-      var change = changeOf(mine, record);
-      counts[change]++;
-      if(wins(mine, record)) writes.push(record);
+      if(deletedHere(mine, record)) canBringBack++;
+      var decision = decide(mine, record, options);
+      counts[decision.change]++;
+      if(decision.write) writes.push(decision.write);
     });
-    return { counts: counts, writes: writes };
+    return { counts: counts, writes: writes, canBringBack: canBringBack };
   }
 
-  function newCounts(){ return { added: 0, updated: 0, deleted: 0, unchanged: 0 }; }
+  function newCounts(){ return { added: 0, updated: 0, deleted: 0, broughtBack: 0, unchanged: 0 }; }
   /* The records with sessions under a plan's former ID moved to its current ID, as copies */
   function underCurrentPlanIds(imported, moves){
     var to = {};
@@ -157,24 +160,34 @@
       return copy;
     });
   }
-  /* The merge rule for one ID. mine: the record here, or null. */
   function wins(mine, record){ return !mine || record.updatedAt > mine.updatedAt; }
-  /* What merging record over mine changes in what History shows */
-  function changeOf(mine, record){
-    if(!wins(mine, record)) return 'unchanged';
-    if(isMarker(record)) return mine && !isMarker(mine) ? 'deleted' : 'unchanged';
-    return mine ? 'updated' : 'added';
+  /* A session the file holds that was deleted here after the file's copy last changed: it stays deleted unless brought back */
+  function deletedHere(mine, record){ return !!mine && isMarker(mine) && !isMarker(record) && !wins(mine, record); }
+  /* The merge rule for one ID. mine: the record here, or null. options: as for compare.
+     -> { change: what it changes in what History shows (a key of the counts), write: the record to store, or null }.
+     A session brought back is changed at the time of the restore, and always after the marker it replaces,
+     so a later restore, of an older backup or one holding that marker, doesn't delete it again. */
+  function decide(mine, record, options){
+    if(deletedHere(mine, record) && options && options.bringBack){
+      var back = JSON.parse(JSON.stringify(record));
+      back.updatedAt = new Date(Math.max(options.now, Date.parse(mine.updatedAt) + 1)).toISOString();
+      return { change: 'broughtBack', write: back };
+    }
+    if(!wins(mine, record)) return { change: 'unchanged', write: null };
+    if(isMarker(record)) return { change: mine && !isMarker(mine) ? 'deleted' : 'unchanged', write: record };
+    return { change: mine ? 'updated' : 'added', write: record };
   }
 
   /* Restores a checked file into History (sessions: storage's sessions), all of it or none, by the merge rule above.
      The rule is applied to what is stored at the moment of writing, so a change made in another tab since the file
-     was compared is never overwritten by an older record. moves: as for compare.
+     was compared is never overwritten by an older record. moves, options: as for compare.
      -> Promise of { ok: true, counts } (as compare counts them), or { ok: false, error } with History as it was. */
-  function restore(sessions, imported, moves){
+  function restore(sessions, imported, moves, options){
     var counts = newCounts();
     return sessions.merge(underCurrentPlanIds(imported, moves), function(mine, record){
-      counts[changeOf(mine, record)]++;
-      return wins(mine, record) ? record : null;
+      var decision = decide(mine, record, options);
+      counts[decision.change]++;
+      return decision.write;
     }).then(function(result){
       return result.ok ? { ok: true, counts: counts } : result;
     });
