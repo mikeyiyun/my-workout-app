@@ -119,7 +119,11 @@
      ['Training', fmtDur(s.trainingMs)], ['Warm-up', fmtDur(s.warmupMs)], ['Cool-down', fmtDur(s.cooldownMs)]
     ].forEach(function(f){ var pair = facts.appendChild(el('div')); pair.appendChild(el('dt', null, f[0])); pair.appendChild(el('dd', null, f[1])); });
     /* Without the library, whether an exercise takes a weight isn't known, so nothing can be corrected */
-    if(hasDone && library && !editing) head.appendChild(button('pill-btn', 'Correct sets', function(){ renderDetails(s, library, true); focusFirstInput(); }));
+    if(!editing){
+      var actions = head.appendChild(el('div', 'session-actions'));
+      if(hasDone && library) actions.appendChild(button('pill-btn', 'Correct sets', function(){ renderDetails(s, library, true); focusFirstInput(); }));
+      actions.appendChild(button('pill-btn', 'Delete session', function(){ actions.hidden = true; renderDeleteConfirm(s, head, actions); }));
+    }
     if(editing) head.appendChild(el('p', 'muted', 'Correct the reps and load of done sets. Every done set needs its reps, and its weight or band level where the exercise takes one. Times, dates and which sets were done can’t be changed.'));
     if(!library) holder.appendChild(el('p', 'notice', 'The exercise library couldn’t be loaded, so exercises are shown with the names saved in this session' + (hasDone ? ', and the session can’t be corrected until it loads.' : '.')));
     var inputs = []; /* { exercise, set, field, input, where } for each correctable value; where names the set in messages */
@@ -165,6 +169,32 @@
       });
     });
     if(editing) renderEditBar(s, library, inputs);
+  }
+  /* Delete asks first. Once deleted, the session is gone from History, and the page goes back to the list.
+     A failed delete says so and leaves the session as it is. */
+  function renderDeleteConfirm(s, head, actionsRow){
+    var box = head.appendChild(el('div', 'confirm-delete'));
+    box.setAttribute('role', 'group'); box.setAttribute('aria-label', 'Delete this session');
+    var question = box.appendChild(el('p', null, 'Delete this session? It can’t be undone here.'));
+    question.id = 'deleteQuestion';
+    var message = box.appendChild(el('p', 'notice problem'));
+    message.setAttribute('role', 'alert');
+    var actions = box.appendChild(el('div', 'edit-actions'));
+    var yes = actions.appendChild(button('pill-btn danger', 'Delete', onDelete));
+    var keep = actions.appendChild(button('pill-btn', 'Keep it', function(){ head.removeChild(box); actionsRow.hidden = false; actionsRow.lastChild.focus(); }));
+    yes.setAttribute('aria-describedby', 'deleteQuestion');
+    yes.focus();
+    function onDelete(){
+      var mine = latest;
+      yes.disabled = keep.disabled = true; yes.textContent = 'Deleting…'; message.textContent = '';
+      storage.sessions.remove(s.id, new Date().toISOString()).then(function(result){
+        if(mine !== latest) return; /* the person has already moved on */
+        if(result.ok){ listNotice = 'Session deleted.'; backToList(); return; }
+        console.error('Deleting the session failed', result.error);
+        yes.disabled = keep.disabled = false; yes.textContent = 'Delete';
+        message.textContent = 'The session couldn’t be deleted, so it is still in History. Try Delete again, or Keep it.';
+      });
+    }
   }
   function focusFirstInput(){ var first = holder.querySelector('.set-input'); if(first) first.focus(); }
 
@@ -228,6 +258,7 @@
         setHeader('./', '← All plans and exercises', 'History');
         if(result.ok) renderList(result.sessions);
         else { console.error('Reading History failed', result.error); show('readError'); }
+        if(listNotice){ holder.insertBefore(el('p', 'notice', listNotice), holder.firstChild).setAttribute('role', 'status'); listNotice = null; listNoticeShown = true; }
       };
     });
   }
@@ -247,6 +278,13 @@
     return m ? decodeURIComponent(m[1]) : null;
   }
   var listScroll = 0, openedFromList = false, latest = 0;
+  var listNotice = null, listNoticeShown = false; /* a message for the list the next time it is shown, such as after a delete */
+  /* Back to the list the way the back link goes, but never leaving the session's address behind:
+     from the list, back in the browser's history; opened straight at the session, by replacing its address */
+  function backToList(){
+    if(openedFromList) history.back();
+    else location.replace('#');
+  }
   function route(fromHashChange){
     var id = sessionIdInHash(), mine = ++latest;
     if(fromHashChange && id){ listScroll = window.scrollY; openedFromList = true; }
@@ -257,7 +295,8 @@
       draw();
       if(!fromHashChange) return;
       window.scrollTo(0, id ? 0 : listScroll); /* back to the list lands where the person left it */
-      if(id) title.focus({ preventScroll: true });
+      if(id || listNoticeShown) title.focus({ preventScroll: true }); /* after a delete, focus isn't left on a button that's gone */
+      listNoticeShown = false;
     }).catch(function(e){ console.error('Showing History failed', e); if(mine === latest) show('readError'); });
   }
   /* Back to the list goes back in the browser's history, so Back or a swipe afterwards doesn't return to the details.

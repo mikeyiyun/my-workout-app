@@ -68,8 +68,11 @@
 
   /* Whether corrected differs from stored only as a correction may: reps and load on done sets, without switching
      between weight and band, and updatedAt. A deleted session can't be corrected. session.js checks each entry. */
+  /* A deleted session: only its ID, updatedAt and deletedAt are left */
+  function isMarker(record){ return !!record.deletedAt; }
+
   function onlyCorrected(stored, corrected){
-    if(stored.deletedAt) return false;
+    if(isMarker(stored)) return false;
     function fixed(record){
       var out = JSON.parse(JSON.stringify(record));
       delete out.updatedAt;
@@ -95,7 +98,8 @@
   /* Sessions in the history: asynchronous. Every operation resolves with ok true or false and never rejects,
      so the app never says something was saved unless it was.
      store: { insert(record) -> Promise<true if added, false if that ID was already there>,
-       replace(record, allowed) -> Promise<true if replaced, false if that ID isn't there or allowed(stored) is false>,
+       replace(record, allowed) -> Promise<true if replaced, false if that ID isn't there or allowed(stored) is false>;
+         allowed runs before record is written, so it may still adjust record,
        getAll() -> Promise<records> },
      or null if there is no session store on this device.
      unsaved: ended sessions waiting to be saved (unsavedSessions). */
@@ -112,11 +116,13 @@
         return store.insert(record).then(function(added){ return { ok: true, added: added }; });
       });
     }
+    /* Deletion markers stay in the store, but get and list never show them */
+    function shown(all){ return all.filter(function(s){ return !isMarker(s); }); }
     /* Newest first */
     function list(){
       return attempt(function(){
         return store.getAll().then(function(all){
-          return { ok: true, sessions: all.slice().sort(function(a, b){ return a.startedAt < b.startedAt ? 1 : a.startedAt > b.startedAt ? -1 : 0; }) };
+          return { ok: true, sessions: shown(all).sort(function(a, b){ return a.startedAt < b.startedAt ? 1 : a.startedAt > b.startedAt ? -1 : 0; }) };
         });
       });
     }
@@ -124,7 +130,7 @@
     function get(id){
       return attempt(function(){
         return store.getAll().then(function(all){
-          return { ok: true, session: all.filter(function(s){ return s.id === id; })[0] || null };
+          return { ok: true, session: shown(all).filter(function(s){ return s.id === id; })[0] || null };
         });
       });
     }
@@ -134,6 +140,23 @@
       return attempt(function(){
         return store.replace(record, function(stored){ return onlyCorrected(stored, record); }).then(function(replaced){
           return replaced ? { ok: true } : failed(new Error('This session isn’t in History, or the correction changes what can’t be corrected'));
+        });
+      });
+    }
+    /* Delete (the spec's word; delete is reserved): replaces the session with a marker holding only its ID,
+       updatedAt and deletedAt (now, an ISO time), so adding it again, or restoring an older backup, doesn't bring it back.
+       The marker's updatedAt is never older than the session's, even if the clock went back since a correction.
+       A session already deleted (in another tab, say) keeps its first marker, and that counts as deleted.
+       Fails if there is no session with that ID. */
+    function remove(id, now){
+      return attempt(function(){
+        var marker = { id: id, updatedAt: now, deletedAt: now }, alreadyDeleted = false;
+        return store.replace(marker, function(stored){
+          if(isMarker(stored)){ alreadyDeleted = true; return false; }
+          if(stored.updatedAt > now) marker.updatedAt = stored.updatedAt;
+          return true;
+        }).then(function(replaced){
+          return replaced || alreadyDeleted ? { ok: true } : failed(new Error('This session isn’t in History'));
         });
       });
     }
@@ -169,7 +192,7 @@
         return Promise.resolve(store.open && store.open()).then(function(){ return { ok: true }; });
       });
     }
-    return { add: add, list: list, get: get, correct: correct, save: save, saveUnsaved: saveUnsaved, available: available };
+    return { add: add, list: list, get: get, correct: correct, remove: remove, save: save, saveUnsaved: saveUnsaved, available: available };
   }
 
   /* An in-memory session store, for tests. Records are copied in and out, as IndexedDB does. */

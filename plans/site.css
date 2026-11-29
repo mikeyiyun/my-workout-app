@@ -55,6 +55,10 @@ select.set-input{width:auto}
 .set-input[aria-invalid="true"]{border:2px solid var(--problem);background:var(--problem-bg)}
 .pill-btn{min-height:44px;margin-top:12px;padding:8px 20px;border:1px solid var(--line);border-radius:999px;background:var(--surface);color:var(--ink);font:inherit;font-weight:700;cursor:pointer}
 .pill-btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.pill-btn.danger{background:var(--problem);border-color:var(--problem);color:var(--bg)}
+.session-actions{display:flex;flex-wrap:wrap;gap:0 10px}
+.confirm-delete{margin-top:12px;padding:10px 14px;border:1px solid var(--problem);border-left-width:4px;border-radius:10px;background:var(--problem-bg)}
+.confirm-delete p:first-child{margin:0;font-weight:700}
 .pill-btn:disabled{opacity:.6;cursor:default}
 /* Save and Cancel stay in reach at the bottom of the screen while the sets scroll */
 .edit-bar{position:sticky;bottom:0;z-index:10;margin:0 -18px;padding:4px 18px calc(10px + env(safe-area-inset-bottom));background:var(--bg);border-top:1px solid var(--line)}

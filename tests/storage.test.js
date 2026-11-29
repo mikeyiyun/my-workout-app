@@ -369,3 +369,78 @@ test('a session deleted since it was opened is not brought back by a correction'
   assert.equal((await storage.sessions.correct(sessionRecord('a', '2026-11-28T18:05:00.000Z'))).ok, false);
   assert.equal((await store.getAll())[0].deletedAt, '2026-11-29T08:00:00.000Z');
 });
+
+test('deleting a session leaves only a marker, and list and get no longer show it, even after a reload', async () => {
+  const store = WorkoutStorage.memorySessions();
+  const storage = WorkoutStorage.create({ local: memoryLocal(), sessions: store });
+  await storage.sessions.add(sessionRecord('a', '2026-11-28T18:05:00.000Z'));
+  await storage.sessions.add(sessionRecord('b', '2026-11-27T18:05:00.000Z'));
+
+  assert.deepEqual(await storage.sessions.remove('a', '2026-11-29T09:00:00.000Z'), { ok: true });
+
+  assert.deepEqual(await store.getAll().then((all) => all.find((s) => s.id === 'a')),
+    { id: 'a', updatedAt: '2026-11-29T09:00:00.000Z', deletedAt: '2026-11-29T09:00:00.000Z' });
+  const reloaded = WorkoutStorage.create({ local: memoryLocal(), sessions: store });
+  assert.deepEqual((await reloaded.sessions.list()).sessions.map((s) => s.id), ['b']);
+  assert.deepEqual(await reloaded.sessions.get('a'), { ok: true, session: null });
+});
+
+test('a deleted session is not brought back by adding or saving it again, as a reloaded Summary does', async () => {
+  const local = memoryLocal();
+  const storage = WorkoutStorage.create({ local, sessions: WorkoutStorage.memorySessions() });
+  await storage.sessions.save(sessionRecord('a', '2026-11-28T18:05:00.000Z'));
+  await storage.sessions.remove('a', '2026-11-29T09:00:00.000Z');
+
+  assert.deepEqual(await storage.sessions.add(sessionRecord('a', '2026-11-28T18:05:00.000Z')), { ok: true, added: false });
+  const saved = await storage.sessions.save(sessionRecord('a', '2026-11-28T18:05:00.000Z'));
+
+  assert.equal(saved.ok, true);
+  assert.equal(saved.stored, false); /* nothing left waiting to be saved */
+  assert.deepEqual(await storage.sessions.saveUnsaved(), { ok: true, saved: 0, waiting: 0 });
+  assert.deepEqual((await storage.sessions.list()).sessions, []);
+  assert.deepEqual(await storage.sessions.get('a'), { ok: true, session: null });
+});
+
+test('a delete the store fails to save is reported, and the session stays in History', async () => {
+  const store = WorkoutStorage.memorySessions();
+  const original = sessionRecord('a', '2026-11-28T18:05:00.000Z');
+  await store.insert(original);
+  const failing = { ...store, replace: () => Promise.reject(new Error('disk full')) };
+  const storage = WorkoutStorage.create({ local: memoryLocal(), sessions: failing });
+
+  assert.equal((await storage.sessions.remove('a', '2026-11-29T09:00:00.000Z')).ok, false);
+
+  assert.deepEqual((await storage.sessions.get('a')).session, original);
+  assert.equal((await WorkoutStorage.create({ local: memoryLocal() }).sessions.remove('a', '2026-11-29T09:00:00.000Z')).ok, false); /* no store at all */
+});
+
+test('deleting a session that is not in History fails and adds nothing', async () => {
+  const storage = withSessions();
+
+  assert.equal((await storage.sessions.remove('missing', '2026-11-29T10:00:00.000Z')).ok, false);
+
+  assert.deepEqual((await storage.sessions.list()).sessions, []);
+});
+
+test('deleting a session already deleted, as from another tab, works and keeps its first marker', async () => {
+  const store = WorkoutStorage.memorySessions();
+  const storage = WorkoutStorage.create({ local: memoryLocal(), sessions: store });
+  await storage.sessions.add(sessionRecord('a', '2026-11-28T18:05:00.000Z'));
+  await storage.sessions.remove('a', '2026-11-29T09:00:00.000Z');
+
+  assert.deepEqual(await storage.sessions.remove('a', '2026-11-29T10:00:00.000Z'), { ok: true });
+
+  assert.deepEqual(await store.getAll(),
+    [{ id: 'a', updatedAt: '2026-11-29T09:00:00.000Z', deletedAt: '2026-11-29T09:00:00.000Z' }]);
+});
+
+test('a deletion marker is never older than the session it replaces, so restoring a backup cannot bring it back', async () => {
+  const store = WorkoutStorage.memorySessions();
+  const storage = WorkoutStorage.create({ local: memoryLocal(), sessions: store });
+  await storage.sessions.add(sessionRecord('a', '2026-11-28T18:05:00.000Z', { updatedAt: '2026-11-29T12:00:00.000Z' }));
+
+  await storage.sessions.remove('a', '2026-11-29T09:00:00.000Z'); /* the clock went back since the correction */
+
+  assert.deepEqual(await store.getAll(),
+    [{ id: 'a', updatedAt: '2026-11-29T12:00:00.000Z', deletedAt: '2026-11-29T09:00:00.000Z' }]);
+});
