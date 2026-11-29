@@ -14,16 +14,73 @@
   <div id="resume" class="resume" hidden></div>
   <a href="./">← All plans and exercises</a>
   <h1>History</h1>
-  <div id="history">
+  <div id="history" aria-live="polite"><p class="muted">Loading…</p></div>
+  <template id="emptyState">
     <section class="card empty-state">
       <h3>No history yet</h3>
       <p>Sessions you finish will show up here. They’re kept on this device.</p>
     </section>
-  </div>
+  </template>
+  <template id="readError">
+    <section class="card empty-state problem-state" role="alert">
+      <h3>⚠ History can’t be read</h3>
+      <p>Your sessions couldn’t be read from this device’s storage. Nothing has been changed. Try reloading the page.</p>
+    </section>
+  </template>
+  <template id="previewOff">
+    <section class="card empty-state">
+      <h3>History is turned off</h3>
+      <p>The history preview is off on this device.</p>
+    </section>
+  </template>
 </main>
 <script src="storage.js"></script>
+<script src="session.js"></script>
 <script src="preview.js"></script>
 <script>WorkoutPreview.page();</script>
+<script>
+/* The History list: sessions newest first, read from this device */
+(function(){
+  var storage = WorkoutStorage.browser();
+  var holder = document.getElementById('history');
+  function el(tag, cls, txt){ var e = document.createElement(tag); if(cls) e.className = cls; if(txt != null) e.textContent = txt; return e; }
+  function show(templateId){ holder.textContent = ''; holder.appendChild(document.getElementById(templateId).content.cloneNode(true)); }
+  function fmtDur(ms){
+    var s = Math.floor(ms/1000);
+    var h = Math.floor(s/3600), m = Math.floor((s%3600)/60), r = s%60;
+    var mm = (h>0 && m<10 ? '0':'') + m, rr = (r<10?'0':'')+r;
+    return h>0 ? h + ':' + mm + ':' + rr : mm + ':' + rr;
+  }
+  /* The session's date is the date at Start where it started; the time is shown in that time zone too */
+  function when(s){
+    var date = new Date(s.localDate + 'T12:00:00Z').toLocaleDateString(undefined, { timeZone: 'UTC', weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+    var time;
+    try{ time = new Date(s.startedAt).toLocaleTimeString(undefined, { timeZone: s.timeZone, hour: 'numeric', minute: '2-digit' }); }
+    catch(e){ time = new Date(s.startedAt).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }); }
+    return date + ' · ' + time;
+  }
+  var STATUS = { completed: 'Completed', partial: 'Partial', abandoned: 'Partial · timed out' };
+  function render(sessions){
+    if(!sessions.length){ show('emptyState'); return; }
+    holder.textContent = '';
+    var list = holder.appendChild(el('ul', 'session-list'));
+    sessions.forEach(function(s){
+      var counts = SessionRules.setCounts(s);
+      var item = list.appendChild(el('li', 'card session-item'));
+      var top = item.appendChild(el('div', 'session-top'));
+      top.appendChild(el('h3', null, when(s)));
+      top.appendChild(el('span', 'status status-' + s.status, STATUS[s.status] || s.status));
+      item.appendChild(el('p', 'session-plan', s.planTitle));
+      item.appendChild(el('p', 'muted', counts.done + '/' + counts.total + ' sets · ' + fmtDur(s.trainingMs) + ' training'));
+    });
+  }
+  if(!storage.previewOn()){ show('previewOff'); return; }
+  storage.sessions.list().then(function(result){
+    if(result.ok) render(result.sessions);
+    else { console.error('Reading History failed', result.error); show('readError'); }
+  });
+})();
+</script>
 <script>
 /* A workout in progress: offer the way straight back to it (the home screen app has no Back button) */
 (function(){

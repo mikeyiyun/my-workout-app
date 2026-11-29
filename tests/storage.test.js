@@ -112,6 +112,69 @@ test('with no browser storage, the preview stays off and the change is reported 
   assert.equal(storage.previewOn(), false);
 });
 
+function sessionRecord(id, startedAt, fields) {
+  return {
+    formatVersion: 1, id, planId: 'tennis-fullbody', planTitle: 'Pro Tennis Gym Workout',
+    startedAt, endedAt: startedAt, timeZone: 'America/New_York', localDate: startedAt.slice(0, 10),
+    endedBy: 'finish', status: 'completed', trainingMs: 3900000, warmupMs: 0, cooldownMs: 0,
+    exercises: [{ exerciseId: 'EX-0001', name: 'Barbell Back Squat', target: { sets: 1, reps: 6 },
+      sets: [{ done: true, reps: 6, load: { type: 'weight', lb: 135 }, durationMs: 42000 }] }],
+    updatedAt: startedAt, deletedAt: null, ...fields,
+  };
+}
+
+function withSessions() {
+  return WorkoutStorage.create({ local: memoryLocal(), sessions: WorkoutStorage.memorySessions() });
+}
+
+test('a session that is added can be listed', async () => {
+  const storage = withSessions();
+  const session = sessionRecord('a', '2026-11-28T18:05:00.000Z');
+
+  assert.deepEqual(await storage.sessions.add(session), { ok: true, added: true });
+  assert.deepEqual(await storage.sessions.list(), { ok: true, sessions: [session] });
+});
+
+test('adding a session again changes nothing, so a reloaded Summary never makes a second one', async () => {
+  const storage = withSessions();
+  const first = sessionRecord('a', '2026-11-28T18:05:00.000Z');
+  await storage.sessions.add(first);
+
+  const again = await storage.sessions.add(sessionRecord('a', '2026-11-28T18:05:00.000Z', { trainingMs: 1 }));
+
+  assert.deepEqual(again, { ok: true, added: false });
+  assert.deepEqual((await storage.sessions.list()).sessions, [first]);
+});
+
+test('sessions are listed newest first', async () => {
+  const storage = withSessions();
+  await storage.sessions.add(sessionRecord('middle', '2026-11-20T18:00:00.000Z'));
+  await storage.sessions.add(sessionRecord('newest', '2026-11-28T07:00:00.000Z'));
+  await storage.sessions.add(sessionRecord('oldest', '2026-10-01T18:00:00.000Z'));
+
+  const { sessions } = await storage.sessions.list();
+
+  assert.deepEqual(sessions.map((s) => s.id), ['newest', 'middle', 'oldest']);
+});
+
+test('a session store that fails reports failure for adding and listing', async () => {
+  const broken = {
+    insert: () => Promise.reject(new Error('disk full')),
+    getAll: () => Promise.reject(new Error('cannot read')),
+  };
+  const storage = WorkoutStorage.create({ local: memoryLocal(), sessions: broken });
+
+  assert.equal((await storage.sessions.add(sessionRecord('a', '2026-11-28T18:05:00.000Z'))).ok, false);
+  assert.equal((await storage.sessions.list()).ok, false);
+});
+
+test('with no session store at all, adding and listing report failure and nothing throws', async () => {
+  const storage = WorkoutStorage.create({ local: memoryLocal() });
+
+  assert.equal((await storage.sessions.add(sessionRecord('a', '2026-11-28T18:05:00.000Z'))).ok, false);
+  assert.equal((await storage.sessions.list()).ok, false);
+});
+
 test('every storage name starts with "workout"', () => {
   const local = memoryLocal();
   const storage = WorkoutStorage.create({ local });

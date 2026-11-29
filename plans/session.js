@@ -1,0 +1,155 @@
+/* Session rules: how an active session becomes a session record in the history.
+   No storage and no screen code. Runs in the browser (as window.SessionRules) and in Node (require).
+   Functions that need the time take it as an argument, so tests don't depend on the clock. */
+(function(root, factory){
+  if(typeof module === 'object' && module.exports) module.exports = factory();
+  else root.SessionRules = factory();
+})(typeof self !== 'undefined' ? self : this, function(){
+
+  /* done: sets marked done; total: sets in the workout when it ended (added ones in, removed ones out).
+     endedBy: 'finish' or 'timeout'. No sets done: null, meaning no session is kept. */
+  function status(done, total, endedBy){
+    if(!done) return null;
+    if(done * 4 >= total * 3) return 'completed';
+    return endedBy === 'timeout' ? 'abandoned' : 'partial';
+  }
+
+  /* A random (version 4) UUID. crypto.randomUUID exists only on secure pages, so it isn't used:
+     over plain HTTP on a local network only getRandomValues is there. Without either, Math.random. */
+  function newId(crypto){
+    var bytes = new Uint8Array(16), i;
+    if(crypto && crypto.getRandomValues) crypto.getRandomValues(bytes);
+    else for(i = 0; i < 16; i++) bytes[i] = Math.floor(Math.random() * 256);
+    bytes[6] = (bytes[6] & 0x0f) | 0x40;
+    bytes[8] = (bytes[8] & 0x3f) | 0x80;
+    var hex = '';
+    for(i = 0; i < 16; i++){
+      hex += (bytes[i] < 16 ? '0' : '') + bytes[i].toString(16);
+      if(i === 3 || i === 5 || i === 7 || i === 9) hex += '-';
+    }
+    return hex;
+  }
+
+  /* The date (YYYY-MM-DD) at a moment, in a time zone such as 'America/New_York' */
+  function localDate(at, timeZone){
+    var parts = {};
+    new Intl.DateTimeFormat('en-US', { timeZone: timeZone, year: 'numeric', month: '2-digit', day: '2-digit' })
+      .formatToParts(new Date(at)).forEach(function(p){ parts[p.type] = p.value; });
+    return parts.year + '-' + parts.month + '-' + parts.day;
+  }
+
+  /* What Start Workout keeps in the active session. now: ms; timeZone: the device's. */
+  function start(now, timeZone, crypto){
+    return { id: newId(crypto), startedAt: now, timeZone: timeZone, localDate: localDate(now, timeZone) };
+  }
+
+  var BANDS =['Light', 'Medium', 'Heavy'];
+
+  /* Load for one done set, in the weight-or-band mode in effect when it was marked done */
+  function setLoad(step, r){
+    if(!step.logsLoad) return null;
+    if((r.doneMode || step.mode) === 'band') return BANDS.indexOf(r.band) >= 0 ? { type: 'band', level: r.band } : null;
+    var text = String(r.weight == null ? '' : r.weight).trim();
+    var lb = Number(text);
+    return text !== '' && isFinite(lb) && lb >= 0 ? { type: 'weight', lb: lb } : null;
+  }
+
+  function setRecord(step, r){
+    if(!r.done) return { done: false, reps: null, load: null, durationMs: null };
+    var reps = parseInt(r.reps, 10);
+    return { done: true, reps: reps >= 0 ? reps : 0, load: setLoad(step, r),
+      durationMs: typeof r.dur === 'number' ? r.dur : null };
+  }
+
+  function ms(n){ return Math.max(0, Number(n) || 0); }
+
+  /* The session record for an active session that has ended, or null if no set was done.
+     endedBy: 'finish' or 'timeout'. endedAt: the time it ended, in ms. */
+  function buildRecord(active, endedBy, endedAt){
+    var done = 0, total = 0;
+    var exercises = active.steps.map(function(step){
+      var sets = step.rows.map(function(r){
+        total++; if(r.done) done++;
+        return setRecord(step, r);
+      });
+      return { exerciseId: step.id, name: step.name, target: { sets: step.target.sets, reps: step.target.reps }, sets: sets };
+    });
+    var result = status(done, total, endedBy);
+    if(!result) return null;
+    var phases = active.phases || [];
+    var ended = new Date(endedAt).toISOString();
+    return {
+      formatVersion: 1,
+      id: active.id,
+      planId: active.planId,
+      planTitle: active.planTitle,
+      startedAt: new Date(active.startedAt).toISOString(),
+      endedAt: ended,
+      timeZone: active.timeZone,
+      localDate: active.localDate,
+      endedBy: endedBy,
+      status: result,
+      trainingMs: ms(active.clock && active.clock.elapsed),
+      warmupMs: ms(phases[0] && phases[0].elapsed),
+      cooldownMs: ms(phases[1] && phases[1].elapsed),
+      exercises: exercises,
+      updatedAt: ended,
+      deletedAt: null
+    };
+  }
+
+  /* The session record to keep for an active session ended by Finish, or null: not ended yet,
+     ended while the history preview was off (keepInHistory isn't set), or no set done.
+     It depends only on what Finish saved, so it is the same every time it is worked out again. */
+  function endedSession(active){
+    if(!active || !active.keepInHistory || !active.clock || active.clock.state !== 'finished') return null;
+    if(typeof active.endedAt !== 'number' || !active.id) return null;
+    return buildRecord(active, 'finish', active.endedAt);
+  }
+
+  /* Sets done, and all sets in the session when it ended */
+  function setCounts(record){
+    var done = 0, total = 0;
+    record.exercises.forEach(function(ex){ ex.sets.forEach(function(set){ total++; if(set.done) done++; }); });
+    return { done: done, total: total };
+  }
+
+  function copy(obj){ var out = {}; for(var k in obj) if(Object.prototype.hasOwnProperty.call(obj, k)) out[k] = obj[k]; return out; }
+
+  /* An active session saved by an older version, with what this version keeps added and nothing taken away.
+     The saved object itself isn't changed.
+     plan: { id, title, legacySaveOrder, exercises: [{ id, name, sets, reps, logsLoad }] }
+     timeZone: the device's. A started session without an ID gets one, with its start estimated
+     as the saved time minus the workout clock. Older saves don't record paused time, so the estimate
+     can be late, and near midnight its date can be a day late too. The spec gives no better rule. */
+  function upgrade(active, plan, timeZone, crypto){
+    var out = copy(active);
+    if(out.planId == null) out.planId = plan.id;
+    if(out.planTitle == null) out.planTitle = plan.title;
+    var byId = {};
+    plan.exercises.forEach(function(ex){ byId[ex.id] = ex; });
+    var legacy = plan.legacySaveOrder || [];
+    if(Array.isArray(out.steps)) out.steps = out.steps.map(function(saved, i){
+      if(!saved) return saved;
+      var step = copy(saved);
+      if(step.id == null && out.steps.length === legacy.length) step.id = legacy[i];
+      var ex = byId[step.id];
+      if(ex){
+        if(step.name == null) step.name = ex.name;
+        if(step.target == null) step.target = { sets: ex.sets, reps: ex.reps };
+        if(step.logsLoad == null) step.logsLoad = ex.logsLoad;
+      }
+      return step;
+    });
+    var state = out.clock && out.clock.state;
+    if(!out.id && (state === 'running' || state === 'paused' || state === 'finished')){
+      var savedAt = Number(out.savedAt) || 0;
+      var began = start(Math.max(0, savedAt - ms(out.clock.elapsed)), timeZone, crypto);
+      for(var k in began) out[k] = began[k];
+    }
+    return out;
+  }
+
+  return { status: status, newId: newId, start: start, buildRecord: buildRecord, endedSession: endedSession, upgrade: upgrade,
+    setCounts: setCounts };
+});

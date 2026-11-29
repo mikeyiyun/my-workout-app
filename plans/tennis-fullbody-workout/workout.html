@@ -16,10 +16,10 @@
   :root{
     --bg:#f6f6f1; --surface:#ffffff; --surface2:#eef0e6; --ink:#171a15; --muted:#5c6257; --line:#dde0d2;
     --accent:#2f6b1e; --accent-ink:#ffffff; --lime:#d9e021; --lime-ink:#171a15; --chip:#e8ead9;
-    --video-bg:#11130f; --shadow:0 10px 30px rgba(23,26,21,.08);
+    --video-bg:#11130f; --shadow:0 10px 30px rgba(23,26,21,.08); --problem:#b3261e;
   }
   @media (prefers-color-scheme: dark){
-    :root{ --bg:#12140f; --surface:#1b1e17; --surface2:#23271e; --ink:#f0f2e9; --muted:#a9afa0; --line:#333829; --accent:#9bc53d; --accent-ink:#12140f; --lime:#d9e021; --chip:#2a2f22; --shadow:0 10px 30px rgba(0,0,0,.35); }
+    :root{ --bg:#12140f; --surface:#1b1e17; --surface2:#23271e; --ink:#f0f2e9; --muted:#a9afa0; --line:#333829; --accent:#9bc53d; --accent-ink:#12140f; --lime:#d9e021; --chip:#2a2f22; --shadow:0 10px 30px rgba(0,0,0,.35); --problem:#f2867c; }
   }
   *{box-sizing:border-box}
   html{scroll-behavior:smooth}
@@ -136,6 +136,8 @@
   .set-list li span:nth-child(2){flex:1;min-width:0}
   .set-list li.not-done{color:var(--muted)}
   .time-note{margin:12px 0 0;color:var(--muted);font-size:.85rem}
+  .history-note{margin:12px 0 0;padding:10px 14px;border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:10px;font-weight:600}
+  .history-note.problem{border-left-color:var(--problem)}
   .set-name{display:flex;flex-direction:column;line-height:1.15;min-width:38px}
   .set-clock{font-variant-numeric:tabular-nums;font-weight:700;font-size:.78rem;color:var(--muted)}
   .set-row.timing{border-color:var(--ink);background:var(--surface2)}
@@ -398,6 +400,7 @@
       <div><dt>Cool-down</dt><dd id="summaryCooldown">Not timed</dd></div>
     </dl>
     <p class="summary-totals" id="summaryTotals"></p>
+    <p class="history-note" id="summaryHistory" role="status" hidden></p>
     <div id="summaryList"></div>
     <p class="time-note">Tap an exercise to see its sets. Times come from each set’s Start and Done taps, so rest and paused time are left out. “—” means the set has no time.</p>
     <div class="summary-actions">
@@ -408,6 +411,7 @@
 </div>
 
 <script src="../storage.js"></script>
+<script src="../session.js"></script>
 <script src="../preview.js"></script>
 <script>WorkoutPreview.page();</script>
 <script>
@@ -458,6 +462,19 @@ function startApp(plan){
   var summaryBadge = document.getElementById('summaryBadge');
   var startWorkoutBtn = document.getElementById('startWorkoutBtn');
   var workoutEnded = false;
+  /* The session being recorded: its ID, start time, time zone and date (session.js), set by Start Workout.
+     endedAt and keepInHistory are set by Finish; historySave is what saving it to History last reported. */
+  var session = null, endedAt = null, keepInHistory = false, historySave = null;
+  function deviceTimeZone(){
+    try{ return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'; }catch(e){ return 'UTC'; }
+  }
+  /* What session.js needs to know about this plan */
+  var planInfo = { id: plan.id, title: plan.title, legacySaveOrder: plan.legacySaveOrder,
+    exercises: steps.map(function(step){
+      return { id: step._id, name: step.querySelector('h3').textContent,
+        sets: parseInt(step.getAttribute('data-sets'), 10), reps: parseInt(step.getAttribute('data-reps'), 10),
+        logsLoad: step.hasAttribute('data-weight-label') };
+    }) };
 
   /* ---------- Icon buttons on the floating timer ---------- */
   var ICONS = {
@@ -717,7 +734,10 @@ function startApp(plan){
   window.addEventListener('hashchange', showPage);
   startWorkoutBtn.addEventListener('click', function(){
     ensureAudio();
-    if(workoutState === 'idle'){ startClock(); runPhase(phases[0]); } /* warm-up starts with the workout */
+    if(workoutState === 'idle'){
+      session = SessionRules.start(Date.now(), deviceTimeZone(), window.crypto);
+      startClock(); runPhase(phases[0]); /* warm-up starts with the workout */
+    }
     go('workout');
   });
   /* Leaving the workout while its clock runs: ask first, then pause the clock as the Pause button does */
@@ -1126,12 +1146,36 @@ function startApp(plan){
       item.open = !!open[idx];
       summaryList.appendChild(item);
     });
-    if(summaryBadge) summaryBadge.textContent = totSets === allSets ? '🎉 Workout complete' : '⏹ Workout ended — partial results';
+    var historyOn = storage.previewOn();
+    if(historyOn){ /* the 75% rule, the same one the History page shows */
+      var result = SessionRules.status(totSets, allSets, 'finish');
+      summaryBadge.textContent = (result === 'completed' ? '🎉 Completed · ' : result ? '⏹ Partial · ' : '⏹ No sets done · ') + totSets + '/' + allSets + ' sets';
+    }
+    else summaryBadge.textContent = totSets === allSets ? '🎉 Workout complete' : '⏹ Workout ended — partial results';
     document.getElementById('summaryTotals').textContent = totSets + '/' + allSets + ' sets · ' + totReps + ' reps · ' + fmtDur(totMs) + ' in sets';
+    renderHistoryNote(totSets === 0);
+  }
+  /* Whether this session is in History. It never says saved unless the save succeeded.
+     A session ended with the preview on is still reported if the preview has been turned off since. */
+  function renderHistoryNote(noSets){
+    var note = document.getElementById('summaryHistory');
+    var text = '', problem = false;
+    if(workoutState === 'finished'){
+      if(!storage.previewOn() && !keepInHistory) text = '';
+      else if(noSets) text = 'No sets were done, so nothing was saved to History.';
+      else if(!keepInHistory) text = 'Not saved to History: this session ended before the history preview was turned on.';
+      else if(!historySave) text = 'Saving to History…';
+      else if(historySave.ok) text = 'Saved to History on this device.';
+      else { text = 'This session couldn’t be saved to History. It’s kept here for now.'; problem = true; }
+    }
+    note.textContent = text;
+    note.classList.toggle('problem', problem);
+    note.hidden = !text;
   }
     /* ---------- Reset ---------- */
   function resetAll(){
     workoutEnded = false;
+    session = null; endedAt = null; keepInHistory = false; historySave = null;
     steps.forEach(function(step){
       var p = step._plan;
       var want = p ? p.sets : (parseInt(step.getAttribute('data-sets'),10) || 4);
@@ -1158,9 +1202,23 @@ function startApp(plan){
     go('plan');
   }
   document.getElementById('workoutReset').addEventListener('click', function(){
-    if(window.confirm('Reset this workout? Logged sets and the clock will be cleared. Your plan is kept.')) resetAll();
+    var question = storage.previewOn()
+      ? 'Reset this workout? Logged sets and the clock will be cleared, and nothing is saved to History. Your plan is kept.'
+      : 'Reset this workout? Logged sets and the clock will be cleared. Your plan is kept.';
+    if(window.confirm(question)) resetAll();
   });
-  document.getElementById('summaryReset').addEventListener('click', resetAll);
+  /* Reset on the Summary keeps the saved session. A session meant for History is cleared only once it is there,
+     or once the person chooses to discard it, so a device that can't save never leaves them stuck on the Summary. */
+  document.getElementById('summaryReset').addEventListener('click', function(){
+    var btn = this;
+    if(!SessionRules.endedSession(snapshot())){ resetAll(); return; }
+    btn.disabled = true;
+    recordSession().then(function(result){
+      btn.disabled = false;
+      if(!result.ok && !window.confirm('This session couldn’t be saved to History. Start over anyway? The session will be lost.')) return;
+      resetAll(); saveWorkout();
+    });
+  });
 
   /* ---------- Rest timer — with sound + vibration + visual alert on expiry ---------- */
   var display = document.getElementById('timerDisplay');
@@ -1270,21 +1328,42 @@ function startApp(plan){
     if(!clockFinished){ finishWorkoutClock(); }
     else { workoutState = 'finished'; syncWorkoutUI(); renderClock(); }
     stopRest(); clearAlert();
+    if(endedAt == null){ endedAt = Date.now(); keepInHistory = storage.previewOn(); }
+    saveWorkout(); /* keep the ending before saving to History, so a reload can finish the job */
     go('summary');
+    if(keepInHistory) recordSession();
   }
   workoutEndBtn.addEventListener('click', endWorkout);
+  /* Save the ended session to History. Saving it again never adds a second one. */
+  function recordSession(){
+    var record = SessionRules.endedSession(snapshot());
+    if(!record) return Promise.resolve({ ok: true, added: false });
+    historySave = null; renderHistoryNote(false);
+    return storage.sessions.add(record).then(function(result){
+      historySave = result;
+      if(!result.ok) console.error('Saving the session to History failed', result.error);
+      renderHistoryNote(false);
+      return result;
+    });
+  }
   /* ---------- Saved workout: kept in this browser only, restored on reopen ---------- */
   var storage = WorkoutStorage.browser();
   var STALE_MS = 6 * 60 * 60 * 1000; /* a clock left running longer than this comes back paused */
   function snapshot(){
-    return {
+    var data = {
       savedAt: Date.now(),
+      planId: plan.id,
+      planTitle: plan.title,
       clock: { state: workoutState, elapsed: clockElapsedMs(), ended: workoutEnded },
       rest: total,
       phases: phases.map(function(ph){ return { elapsed: phaseMs(ph), on: ph.on, done: ph.done, shelved: ph.shelved }; }),
-      steps: steps.map(function(step){
+      steps: steps.map(function(step, i){
+        var ex = planInfo.exercises[i];
         return {
           id: step._id,
+          name: ex.name,
+          target: { sets: ex.sets, reps: ex.reps },
+          logsLoad: ex.logsLoad,
           mode: step._mode,
           plan: { mode: step._plan.mode, band: step._plan.band, weight: step._plan.weight, reps: step._plan.reps },
           rows: Array.prototype.map.call(step.querySelectorAll('.set-row'), function(r){
@@ -1295,6 +1374,9 @@ function startApp(plan){
         };
       })
     };
+    if(session){ data.id = session.id; data.startedAt = session.startedAt; data.timeZone = session.timeZone; data.localDate = session.localDate; }
+    if(endedAt != null){ data.endedAt = endedAt; data.keepInHistory = keepInHistory; }
+    return data;
   }
   function saveWorkout(){
     storage.saveActiveSession(plan.id, snapshot());
@@ -1311,6 +1393,10 @@ function startApp(plan){
       if(id && d.plan && Array.isArray(d.rows) && d.rows.length >= 1 && d.rows.length <= 8 && d.rows.every(Boolean)) byId[id] = d;
     });
     if(!steps.some(function(step){ return byId[step._id]; })) return;
+    /* Older saves get a session ID and their start; nothing they hold is lost */
+    var upgraded = SessionRules.upgrade(data, planInfo, deviceTimeZone(), window.crypto);
+    if(upgraded.id) session = { id: upgraded.id, startedAt: upgraded.startedAt, timeZone: upgraded.timeZone, localDate: upgraded.localDate };
+    if(typeof data.endedAt === 'number'){ endedAt = data.endedAt; keepInHistory = !!data.keepInHistory; }
     steps.forEach(function(step){
       var d = byId[step._id];
       if(!d) return; /* new to the plan since this was saved: keep the plan defaults */
@@ -1346,6 +1432,7 @@ function startApp(plan){
       else workoutState = 'paused';
     }
     else if(workoutState !== 'paused') workoutState = 'idle';
+    if(workoutState === 'idle'){ session = null; endedAt = null; keepInHistory = false; } /* not started: no session yet */
     /* Older saves could be finished but still reopenable; finished is now always final */
     if(workoutState === 'finished') workoutEnded = true;
     var timeAway = workoutState === 'running' ? away : 0; /* zero if it came back paused */
@@ -1371,6 +1458,8 @@ function startApp(plan){
   paintSetRows(); renderDock();
   progressReady = true; /* restoring a saved workout must not auto-start anything */
   showPage();
+  /* A reloaded Summary saves again, in case the first save didn't finish. It never makes a second session. */
+  if(workoutState === 'finished' && keepInHistory) recordSession();
 }
 </script>
 <script>
