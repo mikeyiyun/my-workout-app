@@ -168,7 +168,7 @@ async function main() {
     await context.close();
   });
 
-  /* Restore, ticket 10: the file is checked and compared, and nothing is written yet */
+  /* Restore, ticket 10: the file is checked and compared, and nothing is written before Restore */
   const backupFile = (sessions, top = {}) => ({ name: 'workout-history-2026-11-29.json', mimeType: 'application/json',
     buffer: Buffer.from(JSON.stringify({ type: 'workout-history-backup', backupVersion: 1, exportedAt: '2026-11-29T15:30:00.000Z', sessions, ...top })) });
   const chooseFile = async (page, file) => {
@@ -213,10 +213,62 @@ async function main() {
     await page.getByText('Restore cancelled. History is as it was.').waitFor();
     assert.equal(await preview.isVisible(), false);
     assert.deepEqual(await historyIds(page), before);
-    await chooseFile(page, backupFile([newer]));
-    await page.getByRole('button', { name: 'Restore' }).click();
-    await page.getByText(/Nothing was restored yet/).waitFor();
-    assert.deepEqual(await historyIds(page), before, 'Restore isn’t wired yet: it only closes the preview');
+    await context.close();
+  });
+
+  /* Restore, ticket 11: confirming merges the file into History here, all of it or none */
+  const historyAll = (page) => page.evaluate(() => new Promise((resolve) => {
+    const open = indexedDB.open('workout-history', 1);
+    open.onsuccess = () => {
+      const req = open.result.transaction('sessions').objectStore('sessions').getAll();
+      req.onsuccess = () => { open.result.close(); resolve(req.result); };
+    };
+  })).then(byId);
+  const restoreFile = async (page, file) => {
+    await chooseFile(page, file);
+    await page.locator('.restore-preview').waitFor();
+    await page.getByRole('button', { name: 'Restore', exact: true }).click();
+  };
+
+  await check('Restore merges the file into History: added, updated, deleted, moved to the current plan ID, and the list shows it', async () => {
+    const { context, page } = await device([KEPT, MARKER, session('stays', '2026-11-21T18:05:00.000Z'), session('older', '2026-11-18T18:05:00.000Z')]);
+    const newer = { ...KEPT, trainingMs: 1, updatedAt: '2026-11-25T09:00:00.000Z' };
+    const former = { ...session('former', '2026-11-19T18:05:00.000Z'), planId: 'tennis-fullbody', planTitle: 'Old title' };
+    const deletes = { id: 'stays', updatedAt: '2026-11-26T09:00:00.000Z', deletedAt: '2026-11-26T09:00:00.000Z' };
+    const comesBack = session('gone', '2026-11-12T18:05:00.000Z'); /* deleted here after this backup was made */
+    await restoreFile(page, backupFile([newer, former, deletes, comesBack, session('older', '2026-11-18T18:05:00.000Z')]));
+    await page.getByText(/Restored workout-history-2026-11-29\.json: 1 session added, 1 session updated, 1 session deleted and 2 sessions left unchanged/).waitFor();
+    assert.deepEqual(await historyAll(page), byId([newer, { ...former, planId: 'PL-0001' }, deletes, MARKER, session('older', '2026-11-18T18:05:00.000Z'), WAITING]));
+    const listed = await page.locator('.session-list .session-plan').allInnerTexts();
+    assert.equal(listed.length, 4, 'kept, older, former, waiting: the deleted ones are not listed');
+    assert.ok(listed.includes('Old title'), 'the recorded title is kept');
+    /* The same file again changes nothing */
+    const after = await historyAll(page);
+    await restoreFile(page, backupFile([newer, former, deletes, comesBack]));
+    await page.getByText(/no session shown in History changed/).waitFor();
+    assert.deepEqual(await historyAll(page), after);
+    await context.close();
+  });
+
+  await check('download, clear site storage, restore: the same sessions and deletion markers are back; an invalid file changes nothing', async () => {
+    const { context, page } = await device([KEPT, MARKER]);
+    const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Download backup' }).click()]);
+    const text = fs.readFileSync(await download.path(), 'utf8');
+    const before = await historyAll(page);
+    await page.evaluate(() => new Promise((resolve) => {
+      localStorage.clear();
+      localStorage.setItem('workout:preview', 'history');
+      const req = indexedDB.deleteDatabase('workout-history');
+      req.onsuccess = req.onerror = req.onblocked = () => resolve();
+    }));
+    await page.reload();
+    await page.getByText('No history yet').waitFor();
+    await chooseFile(page, { name: 'broken.json', mimeType: 'application/json', buffer: Buffer.from(text.replace('"backupVersion": 1', '"backupVersion": 7')) });
+    await page.getByText(/broken\.json can’t be restored/).waitFor();
+    assert.deepEqual(await historyAll(page), []);
+    await restoreFile(page, { name: download.suggestedFilename(), mimeType: 'application/json', buffer: Buffer.from(text) });
+    await page.getByText(/Restored workout-history-.*: 2 sessions added, 0 sessions updated, 0 sessions deleted and 1 session left unchanged/).waitFor();
+    assert.deepEqual(await historyAll(page), before);
     await context.close();
   });
 

@@ -109,6 +109,16 @@
     sessions.remove = function(id, now){
       return removeSession(id, now).then(function(result){ if(result.ok) drafts.clear(id); return result; });
     };
+    /* So does that of a session a merge deletes. One for a session it changes is dropped when next offered, saying so. */
+    var mergeSessions = sessions.merge;
+    sessions.merge = function(records, choose){
+      var deleted = [];
+      return mergeSessions(records, function(stored, record){
+        var chosen = choose(stored, record);
+        if(chosen && isMarker(chosen) && stored && !isMarker(stored)) deleted.push(record.id);
+        return chosen;
+      }).then(function(result){ if(result.ok) deleted.forEach(drafts.clear); return result; });
+    };
     return { saveActiveSession: saveActiveSession, loadActiveSession: loadActiveSession, activeSessionPlanIds: activeSessionPlanIds, previewOn: previewOn, setPreview: setPreview,
       lastDownload: lastDownload, setLastDownload: setLastDownload, sessions: sessions, correctionDrafts: drafts, movePlans: movePlans };
   }
@@ -253,6 +263,8 @@
        update(id, change) -> Promise<true if changed, false if that ID isn't there or change(stored) returned null>;
          change gets a copy of the stored record and returns the record to store in its place (same ID), or null
          to leave it. Reading and writing are one step, so nothing can change the record in between,
+       merge(records, choose) -> Promise, resolved once all are stored, rejected with none stored; choose(stored copy
+         or null, record) returns what to store under record's ID, or null. Reading and writing are one step, as for update,
        getAll() -> Promise<records> },
      or null if there is no session store on this device.
      unsaved: ended sessions waiting to be saved (unsavedSessions). */
@@ -320,6 +332,14 @@
         });
       });
     }
+    /* Writes many records at once, all or none (restoring a backup). choose(stored, record) gets a copy of what is
+       stored under the record's ID at the moment of writing, or null, and returns what to store under that ID
+       (record, say), or null to leave it. */
+    function merge(records, choose){
+      return attempt(function(){
+        return store.merge(records, choose).then(function(){ return { ok: true }; });
+      });
+    }
     /* For moving to a plan's new ID (storage's movePlans): change(record) -> the record to store in its place,
        or null to leave it. Deletion markers are left alone. With no session store there is nothing to change. */
     function rewrite(change){
@@ -366,8 +386,8 @@
         return Promise.resolve(store.open && store.open()).then(function(){ return { ok: true }; });
       });
     }
-    return { add: add, list: list, get: get, exportAll: exportAll, correct: correct, remove: remove, save: save, saveUnsaved: saveUnsaved, available: available,
-      rewrite: rewrite };
+    return { add: add, list: list, get: get, exportAll: exportAll, correct: correct, remove: remove, merge: merge, save: save, saveUnsaved: saveUnsaved,
+      available: available, rewrite: rewrite };
   }
 
   /* An in-memory session store, for tests. Records are copied in and out, as IndexedDB does. */
@@ -386,6 +406,19 @@
         if(!next) return Promise.resolve(false);
         records[id] = clone(next);
         return Promise.resolve(true);
+      },
+      /* Works on a copy and keeps it only once every record is chosen, so a failure stores none */
+      merge: function(list, choose){
+        try{
+          var next = clone(records);
+          list.forEach(function(record){
+            var stored = Object.prototype.hasOwnProperty.call(next, record.id) ? clone(next[record.id]) : null;
+            var chosen = choose(stored, clone(record));
+            if(chosen) next[record.id] = clone(chosen);
+          });
+          records = next;
+          return Promise.resolve();
+        }catch(e){ return Promise.reject(e); }
       },
       getAll: function(){ return Promise.resolve(Object.keys(records).map(function(id){ return clone(records[id]); })); }
     };
@@ -437,6 +470,18 @@
             if(!next){ done(false); return; }
             os.put(next).onsuccess = function(){ done(true); };
           };
+        });
+      },
+      /* In one transaction: if any write fails (or choose throws), the browser undoes them all */
+      merge: function(list, choose){
+        return run('readwrite', function(os){
+          list.forEach(function(record){
+            var req = os.get(record.id);
+            req.onsuccess = function(){
+              var chosen = choose(req.result === undefined ? null : req.result, record);
+              if(chosen) os.put(chosen);
+            };
+          });
         });
       },
       getAll: function(){

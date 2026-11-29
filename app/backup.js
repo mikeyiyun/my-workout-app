@@ -1,6 +1,6 @@
 /* History backup: the file a person downloads to protect their history or move it to another browser.
-   No storage and no screen code. Runs in the browser (as window.WorkoutBackup) and in Node (require).
-   Checks a backup file before a restore and works out what restoring it would change.
+   No screen code, and storage only through the sessions it is given. Runs in the browser (as window.WorkoutBackup) and in Node (require).
+   Checks a backup file before a restore, works out what restoring it would change, and restores it.
    Uses the session rules (session.js) for the device's local date and the band levels. */
 (function(root, factory){
   if(typeof module === 'object' && module.exports) module.exports = factory(require('./session.js'));
@@ -134,23 +134,51 @@
      though it is still written, so that session stays deleted if a later restore brings it.
      Neither list given is changed. */
   function compare(imported, current, moves){
-    var to = {}, here = {}, counts = { added: 0, updated: 0, deleted: 0, unchanged: 0 }, writes = [];
-    (moves || []).forEach(function(move){ to[move.from] = move.to; });
+    var here = {}, counts = newCounts(), writes = [];
     current.forEach(function(record){ here[record.id] = record; });
-    imported.forEach(function(record){
-      if(!isMarker(record) && Object.prototype.hasOwnProperty.call(to, record.planId)){
-        record = JSON.parse(JSON.stringify(record));
-        record.planId = to[record.planId];
-      }
+    underCurrentPlanIds(imported, moves).forEach(function(record){
       var mine = Object.prototype.hasOwnProperty.call(here, record.id) ? here[record.id] : null;
-      if(mine && !(record.updatedAt > mine.updatedAt)){ counts.unchanged++; return; }
-      writes.push(record);
-      if(isMarker(record)){ if(mine && !isMarker(mine)) counts.deleted++; else counts.unchanged++; }
-      else if(mine) counts.updated++;
-      else counts.added++;
+      var change = changeOf(mine, record);
+      counts[change]++;
+      if(wins(mine, record)) writes.push(record);
     });
     return { counts: counts, writes: writes };
   }
 
-  return { build: build, check: check, compare: compare };
+  function newCounts(){ return { added: 0, updated: 0, deleted: 0, unchanged: 0 }; }
+  /* The records with sessions under a plan's former ID moved to its current ID, as copies */
+  function underCurrentPlanIds(imported, moves){
+    var to = {};
+    (moves || []).forEach(function(move){ to[move.from] = move.to; });
+    return imported.map(function(record){
+      if(isMarker(record) || !Object.prototype.hasOwnProperty.call(to, record.planId)) return record;
+      var copy = JSON.parse(JSON.stringify(record));
+      copy.planId = to[record.planId];
+      return copy;
+    });
+  }
+  /* The merge rule for one ID. mine: the record here, or null. */
+  function wins(mine, record){ return !mine || record.updatedAt > mine.updatedAt; }
+  /* What merging record over mine changes in what History shows */
+  function changeOf(mine, record){
+    if(!wins(mine, record)) return 'unchanged';
+    if(isMarker(record)) return mine && !isMarker(mine) ? 'deleted' : 'unchanged';
+    return mine ? 'updated' : 'added';
+  }
+
+  /* Restores a checked file into History (sessions: storage's sessions), all of it or none, by the merge rule above.
+     The rule is applied to what is stored at the moment of writing, so a change made in another tab since the file
+     was compared is never overwritten by an older record. moves: as for compare.
+     -> Promise of { ok: true, counts } (as compare counts them), or { ok: false, error } with History as it was. */
+  function restore(sessions, imported, moves){
+    var counts = newCounts();
+    return sessions.merge(underCurrentPlanIds(imported, moves), function(mine, record){
+      counts[changeOf(mine, record)]++;
+      return wins(mine, record) ? record : null;
+    }).then(function(result){
+      return result.ok ? { ok: true, counts: counts } : result;
+    });
+  }
+
+  return { build: build, check: check, compare: compare, restore: restore };
 });

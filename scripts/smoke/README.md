@@ -25,3 +25,6 @@ a tab left open, which controls count as workout actions, and the preview off. I
 no active session), an empty History, the share sheet where a normal download isn't possible, a cancelled share,
 neither download nor share, and the preview off. It also checks a backup file chosen to restore: a file that
 can't be used is rejected with its reason shown as text, a valid one shows the counts, and Cancel leaves History as it was.
+Restore merges a file into History (added, updated, deleted, moved to the current plan ID) and says what changed;
+the same file again changes nothing; and a backup downloaded, then restored after clearing site storage, brings every
+session and deletion marker back, while an invalid file changes nothing.

@@ -10,7 +10,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="apple-mobile-web-app-title" content="Tennis Gym">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="site.css?v=5">
+<link rel="stylesheet" href="site.css?v=6">
 </head>
 <body>
 <main class="wrap">
@@ -45,11 +45,11 @@
     </section>
   </template>
 </main>
-<script src="storage.js?v=5"></script>
-<script src="session.js?v=5"></script>
-<script src="backup.js?v=5"></script>
-<script src="preview.js?v=5"></script>
-<script src="plan.js?v=5"></script>
+<script src="storage.js?v=6"></script>
+<script src="session.js?v=6"></script>
+<script src="backup.js?v=6"></script>
+<script src="preview.js?v=6"></script>
+<script src="plan.js?v=6"></script>
 <script>var pagePreview = WorkoutPreview.page();</script>
 <script>
 /* The History list (sessions newest first) and one session's details (#session=<id>), read from this device */
@@ -567,14 +567,15 @@
             say('History couldn’t be read from this device, so the backup can’t be compared with it. Nothing was changed. Try again.', true);
             return;
           }
-          showCounts(file.name, WorkoutBackup.compare(checked.records, results[0].records, results[1]).counts);
+          showCounts(file.name, WorkoutBackup.compare(checked.records, results[0].records, results[1]).counts, checked.records, results[1]);
         });
       }).catch(function(e){
         console.error('Reading the backup file failed', e);
         choose.disabled = false; say(file.name + ' couldn’t be read. Nothing was changed. Try choosing it again.', true);
       });
     });
-    function showCounts(name, c){
+    /* records: the checked file's; moveList: the plan moves the counts were worked out with */
+    function showCounts(name, c, records, moveList){
       say('');
       choose.disabled = true;
       preview.appendChild(el('p', null, 'Restoring ' + name + ' would change History on this device like this:'));
@@ -584,13 +585,31 @@
       list.appendChild(el('li', null, plural(c.deleted, 'session') + ' deleted'));
       list.appendChild(el('li', null, plural(c.unchanged, 'session') + ' left unchanged'));
       var actions = preview.appendChild(el('div', 'session-actions'));
-      var restore = actions.appendChild(button('pill-btn primary', 'Restore', function(){
-        /* Restoring comes with issue 11 (history); until then Restore only closes the preview */
-        close(); say('Nothing was restored yet: restoring isn’t available in this version. History is as it was.'); choose.focus();
-      }));
-      actions.appendChild(button('pill-btn', 'Cancel', function(){ close(); say('Restore cancelled. History is as it was.'); choose.focus(); }));
+      var restore = actions.appendChild(button('pill-btn primary', 'Restore', onRestore));
+      var cancel = actions.appendChild(button('pill-btn', 'Cancel', function(){ close(); say('Restore cancelled. History is as it was.'); choose.focus(); }));
       preview.hidden = false;
       restore.focus();
+      /* All or nothing, merged with what is stored as it is written (another tab may have changed it since the counts),
+         so the message after says what the restore actually changed */
+      function onRestore(){
+        restore.disabled = cancel.disabled = true; restore.textContent = 'Restoring…'; say('');
+        WorkoutBackup.restore(storage.sessions, records, moveList).then(function(result){
+          if(!result.ok){
+            console.error('Restoring the backup failed', result.error);
+            restore.disabled = cancel.disabled = false; restore.textContent = 'Restore';
+            say(name + ' couldn’t be restored, so History is as it was. Try Restore again, or Cancel.', true);
+            return;
+          }
+          var r = result.counts, changed = r.added + r.updated + r.deleted;
+          listNotice = changed
+            ? 'Restored ' + name + ': ' + plural(r.added, 'session') + ' added, ' + plural(r.updated, 'session') + ' updated, '
+              + plural(r.deleted, 'session') + ' deleted and ' + plural(r.unchanged, 'session') + ' left unchanged.'
+            : 'Restored ' + name + ': no session shown in History changed, since History here already had what the file holds.';
+          if(sessionIdInHash()) return; /* the person has moved on to a session; the list says it when next shown */
+          route(false);
+          title.focus();
+        });
+      }
     }
     return part;
   }

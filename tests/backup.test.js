@@ -215,3 +215,126 @@ test('a session recorded under a plan’s former ID is compared under its curren
   assert.deepEqual(result.writes, [session('b', at(1), { planId: 'PL-0001', planTitle: 'Old title' })]);
   assert.equal(imported[1].planId, 'tennis-fullbody', 'the checked records are left as they were');
 });
+
+/* ---------- Restoring ---------- */
+
+const memoryLocal = () => {
+  const items = new Map();
+  return { getItem: (k) => (items.has(k) ? items.get(k) : null), setItem: (k, v) => { items.set(k, String(v)); },
+    removeItem: (k) => { items.delete(k); }, get length() { return items.size; }, key: (i) => [...items.keys()][i] ?? null };
+};
+async function historyWith(records) {
+  const store = WorkoutStorage.memorySessions();
+  for (const record of records) await store.insert(record);
+  return { store, storage: WorkoutStorage.create({ local: memoryLocal(), sessions: store }) };
+}
+const byId = (list) => [...list].sort((a, b) => (a.id < b.id ? -1 : 1));
+async function everything(storage) { return byId((await storage.sessions.exportAll()).records); }
+
+test('restoring adds new sessions, keeps the later updatedAt, deletes by marker, and keeps what is here on an equal one', async () => {
+  const { storage } = await historyWith([session('older-here', at(1)), session('newer-here', at(5)), session('same', at(3)),
+    session('to-delete', at(1)), session('untouched', at(1))]);
+  const imported = [session('new', at(2)), session('older-here', at(4), { trainingMs: 1 }), session('newer-here', at(2), { trainingMs: 2 }),
+    session('same', at(3), { trainingMs: 3 }), marker('to-delete', at(6))];
+
+  const result = await WorkoutBackup.restore(storage.sessions, imported, MOVES);
+
+  assert.deepEqual(result, { ok: true, counts: { added: 1, updated: 1, deleted: 1, unchanged: 2 } });
+  assert.deepEqual(await everything(storage), [
+    session('new', at(2)), session('newer-here', at(5)), session('older-here', at(4), { trainingMs: 1 }),
+    session('same', at(3)), marker('to-delete', at(6)), session('untouched', at(1)),
+  ]);
+});
+
+test('restoring the same file a second time changes nothing', async () => {
+  const { storage } = await historyWith([session('here', at(1))]);
+  const file = [session('a', at(1)), marker('b', at(2)), session('here', at(3))];
+  await WorkoutBackup.restore(storage.sessions, file, MOVES);
+  const after = await everything(storage);
+
+  const again = await WorkoutBackup.restore(storage.sessions, file, MOVES);
+
+  assert.deepEqual(again, { ok: true, counts: { added: 0, updated: 0, deleted: 0, unchanged: 3 } });
+  assert.deepEqual(await everything(storage), after);
+});
+
+test('restoring a backup made before a session was deleted here keeps it deleted', async () => {
+  const { storage } = await historyWith([session('a', at(1))]);
+  await storage.sessions.remove('a', at(2));
+
+  const result = await WorkoutBackup.restore(storage.sessions, [session('a', at(1))], MOVES);
+
+  assert.deepEqual(result, { ok: true, counts: { added: 0, updated: 0, deleted: 0, unchanged: 1 } });
+  assert.deepEqual(await everything(storage), [marker('a', at(2))]);
+  assert.deepEqual((await storage.sessions.list()).sessions, []);
+});
+
+test('a session restored from under a plan’s former ID is stored under its current ID, keeping its title', async () => {
+  const { storage } = await historyWith([]);
+
+  await WorkoutBackup.restore(storage.sessions, [session('b', at(1), { planId: 'tennis-fullbody', planTitle: 'Old title' })], MOVES);
+
+  assert.deepEqual(await everything(storage), [session('b', at(1), { planId: 'PL-0001', planTitle: 'Old title' })]);
+});
+
+test('with no plan moves (the plan index didn’t load), restore still stores sessions as the file has them', async () => {
+  const { storage } = await historyWith([]);
+
+  const result = await WorkoutBackup.restore(storage.sessions, [session('b', at(1), { planId: 'tennis-fullbody' })], []);
+
+  assert.equal(result.ok, true);
+  assert.deepEqual(await everything(storage), [session('b', at(1), { planId: 'tennis-fullbody' })]);
+});
+
+test('a change made since the file was compared, as in another tab, is not overwritten by an older record', async () => {
+  const { storage } = await historyWith([session('a', at(1))]);
+  const file = [session('a', at(3), { trainingMs: 1 })];
+  assert.deepEqual(WorkoutBackup.compare(file, await everything(storage), MOVES).counts, { added: 0, updated: 1, deleted: 0, unchanged: 0 });
+  await storage.sessions.remove('a', at(4)); /* in another tab, before Restore is tapped */
+
+  const result = await WorkoutBackup.restore(storage.sessions, file, MOVES);
+
+  assert.deepEqual(result, { ok: true, counts: { added: 0, updated: 0, deleted: 0, unchanged: 1 } });
+  assert.deepEqual(await everything(storage), [marker('a', at(4))]);
+});
+
+test('a restore the store fails partway through changes nothing, and says so', async () => {
+  const { store, storage: plain } = await historyWith([session('here', at(1))]);
+  /* Fails on the second record, after choosing the first */
+  let calls = 0;
+  const failing = { ...store, merge: (list, choose) => store.merge(list, (mine, record) => {
+    if (++calls === 2) throw new Error('disk full');
+    return choose(mine, record);
+  }) };
+  const storage = WorkoutStorage.create({ local: memoryLocal(), sessions: failing });
+
+  const result = await WorkoutBackup.restore(storage.sessions, [session('new', at(2)), session('here', at(3))], MOVES);
+
+  assert.equal(result.ok, false);
+  assert.match(result.error.message, /disk full/);
+  assert.deepEqual(await everything(plain), [session('here', at(1))]);
+});
+
+test('with no session store on the device, restore reports failure and nothing throws', async () => {
+  const storage = WorkoutStorage.create({ local: memoryLocal() });
+
+  assert.equal((await WorkoutBackup.restore(storage.sessions, [session('a', at(1))], MOVES)).ok, false);
+});
+
+test('a correction draft for a session the restore deletes is dropped, and one for a session it updates is reported as dropped', async () => {
+  const local = memoryLocal();
+  const store = WorkoutStorage.memorySessions();
+  await store.insert(session('deleted', at(1)));
+  await store.insert(session('updated', at(1)));
+  await store.insert(session('kept', at(1)));
+  const storage = WorkoutStorage.create({ local, sessions: store });
+  const draft = (id) => ({ sessionId: id, sessionUpdatedAt: at(1), savedAt: Date.parse(at(2)), sets: [] });
+  ['deleted', 'updated', 'kept'].forEach((id) => storage.correctionDrafts.save(draft(id)));
+
+  await WorkoutBackup.restore(storage.sessions, [marker('deleted', at(3)), session('updated', at(3))], MOVES);
+
+  /* Asked for the version it was made from, the deleted session's draft would still be offered had it been kept */
+  assert.deepEqual(storage.correctionDrafts.load('deleted', at(1), Date.parse(at(4))), { draft: null, stale: false });
+  assert.deepEqual(storage.correctionDrafts.load('updated', at(3), Date.parse(at(4))), { draft: null, stale: true });
+  assert.deepEqual(storage.correctionDrafts.load('kept', at(1), Date.parse(at(4))), { draft: draft('kept'), stale: false });
+});
