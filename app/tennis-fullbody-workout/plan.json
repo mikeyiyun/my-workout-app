@@ -4,6 +4,42 @@
   "summary": "Full-body strength, power and rotation. About 60–75 minutes.",
   "page": "workout.html",
   "legacySaveOrder": ["EX-0001", "EX-0002", "EX-0003", "EX-0004", "EX-0005", "EX-0006", "EX-0007", "EX-0008", "EX-0009", "EX-0010"],
+  "hero": {
+    "kicker": "Joaquin Bianchi · Road to 800 ATP",
+    "headline": ["Strong. Explosive.", "Fast on court."],
+    "intro": "A pro tennis gym session turned into a follow-along plan — 10 exercises in 4 blocks. Each step loops a 2-second clip cut straight from the original reel. Plan your sets, reps and weights below, log every set during the workout, then get a full summary when you finish.",
+    "duration": "~60–75 min",
+    "facts": ["Effort: leave 2–3 reps in reserve", "Gym equipment needed"]
+  },
+  "source": {
+    "title": "Joaquin Bianchi on Instagram — “Gym Workout As a Pro Tennis Player”",
+    "url": "https://www.instagram.com/reel/DgP0ntiRCP0/",
+    "place": "Punta Cana",
+    "footer": "Built from Joaquin Bianchi’s reel — [instagram.com/reel/DgP0ntiRCP0]. Every clip is a 2-second cut from that reel, looping in place.",
+    "watchTip": "Each step loops a 2-sec clip from the reel itself, showing the move exactly as he does it.",
+    "safety": "Stop and modify any move if you feel sharp pain. This plan is general training information from a public workout video — it isn’t medical advice. If you’re new to lifting, get a coach to check your squat and hinge form first."
+  },
+  "warmup": {
+    "subtitle": "Get blood flowing and joints ready — don’t skip this before heavy squats and jumps.",
+    "badge": "5–8 min",
+    "steps": [
+      { "name": "Light cardio", "detail": "2–3 min bike, row, jog or skipping" },
+      { "name": "Leg swings", "detail": "Front-to-back + side-to-side, 10 each way per leg" },
+      { "name": "Bodyweight squats", "detail": "10–15 slow reps, full depth you can control" },
+      { "name": "Arm circles", "detail": "10 forward + 10 backward, small to large" }
+    ]
+  },
+  "cooldown": {
+    "subtitle": "Bring your heart rate down and restore range of motion.",
+    "badge": "5 min",
+    "steps": [
+      { "name": "Easy breathing", "detail": "1–2 min slow nasal breathing, walk it out" },
+      { "name": "Quad stretch", "detail": "30–45s per side, knees together" },
+      { "name": "Hip-flexor stretch", "detail": "30–45s per side, tall torso" },
+      { "name": "Hamstring stretch", "detail": "30–45s per side, flat back" },
+      { "name": "Thoracic rotations", "detail": "6–8 slow reps per side, open-book style" }
+    ]
+  },
   "blocks": [
     {
       "title": "Block 1 — Power base",

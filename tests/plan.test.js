@@ -1,0 +1,89 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const PlanRules = require('../app/plan.js');
+
+const WARMUP = {
+  subtitle: 'Wake up the hips.',
+  badge: '4 min',
+  steps: [{ name: 'Hip circles', detail: '10 each way' }]
+};
+const COOLDOWN = {
+  subtitle: 'Slow it all down.',
+  badge: '3 min',
+  steps: [{ name: 'Child’s pose', detail: '60s, breathe into the back' }]
+};
+const APP_WARMUP = {
+  subtitle: 'Get blood flowing and joints ready before your first set.',
+  badge: '5–8 min',
+  steps: [
+    { name: 'Light cardio', detail: '2–3 min bike, row, jog or skipping' },
+    { name: 'Dynamic mobility', detail: 'Leg swings and arm circles, 10 each way' },
+    { name: 'Ramp-up set', detail: 'A light set of your first exercise' }
+  ]
+};
+const APP_COOLDOWN = {
+  subtitle: 'Bring your heart rate down and restore range of motion.',
+  badge: '5 min',
+  steps: [
+    { name: 'Easy breathing', detail: '1–2 min slow nasal breathing, walk it out' },
+    { name: 'Stretch what you trained', detail: '30–45s per side for each muscle you worked' }
+  ]
+};
+
+/* Exercise IDs here are deliberately not EX- IDs: plans treat them as opaque */
+function plan(extra) {
+  return Object.assign({
+    id: 'PL-0042', title: 'Test plan', summary: 'A short one.',
+    hero: { headline: ['Line one.', 'Line two.'], intro: 'Hello.' },
+    blocks: [{ title: 'Block', subtitle: 'Sub', badge: '3 sets',
+      exercises: [{ id: '5b2c9e0a-custom', sets: 3, reps: 8 }] }]
+  }, extra);
+}
+
+test('a plan with its own warm-up and cool-down shows them as written', () => {
+  const shown = PlanRules.forDisplay(plan({ warmup: WARMUP, cooldown: COOLDOWN }));
+
+  assert.deepEqual(shown.warmup, WARMUP);
+  assert.deepEqual(shown.cooldown, COOLDOWN);
+});
+
+test('a plan with no warm-up shows the app’s, and keeps its own cool-down', () => {
+  const shown = PlanRules.forDisplay(plan({ cooldown: COOLDOWN }));
+
+  assert.deepEqual(shown.warmup, APP_WARMUP);
+  assert.deepEqual(shown.cooldown, COOLDOWN);
+});
+
+test('a plan with no cool-down shows the app’s, and keeps its own warm-up', () => {
+  const shown = PlanRules.forDisplay(plan({ warmup: WARMUP }));
+
+  assert.deepEqual(shown.warmup, WARMUP);
+  assert.deepEqual(shown.cooldown, APP_COOLDOWN);
+});
+
+test('a plan with neither shows the app’s warm-up and cool-down', () => {
+  const shown = PlanRules.forDisplay(plan());
+
+  assert.deepEqual(shown.warmup, APP_WARMUP);
+  assert.deepEqual(shown.cooldown, APP_COOLDOWN);
+});
+
+test('everything else in the plan is shown unchanged, and the plan itself is not changed', () => {
+  const original = plan({ source: { title: 'A video', url: 'https://example.com/v' } });
+  const before = JSON.parse(JSON.stringify(original));
+
+  const shown = PlanRules.forDisplay(original);
+
+  assert.equal(shown.id, 'PL-0042');
+  assert.equal(shown.title, 'Test plan');
+  assert.deepEqual(shown.hero, { headline: ['Line one.', 'Line two.'], intro: 'Hello.' });
+  assert.deepEqual(shown.source, { title: 'A video', url: 'https://example.com/v' });
+  assert.deepEqual(shown.blocks, before.blocks);
+  assert.deepEqual(original, before);
+});
+
+test('changing the shown warm-up never changes the app’s own', () => {
+  PlanRules.forDisplay(plan()).warmup.steps[0].name = 'Changed';
+
+  assert.deepEqual(PlanRules.forDisplay(plan()).warmup, APP_WARMUP);
+});

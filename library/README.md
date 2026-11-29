@@ -65,13 +65,23 @@ Use plain paragraphs and `-` lists; other Markdown shows as typed.
 Each plan has an `app/<plan>/plan.json`:
 
 - Plan: `id` (never change it, saved workouts use it), `title`, `summary`,
-  `page`, `blocks`.
+  `page`, `hero`, `blocks`. Optional: `source`, `warmup`, `cooldown`.
+- Hero (the top of the plan page): `headline` (two lines; the second is
+  emphasised), `intro`. Optional: `kicker` (the small label above),
+  `duration` (shown with ⏱), `facts` (more chips after the set count).
+- Source (where the workout comes from): `title`, `url`. Optional: `place`,
+  `footer` (`[text]` in it becomes a link to `url`), `watchTip` and `safety`
+  (replace the app's general "Watch first" and "Train smart" wording).
+- Warm-up and cool-down: `subtitle`, `badge` (suggested time), `steps`, each
+  with `name` and `detail`. Leave one out and the app's own is shown; one
+  that is there must be complete.
 - Block: `title`, `subtitle`, `badge`, `exercises`.
 - Exercise: `id`, `sets` (1–8), `reps`. Optional: `unit` ("rounds" instead of
   "sets"), `note`, `tempo`, `perSide` (`false` hides the "per side" wording).
 
-A plan decides order, volume, rest, tempo and its own notes. Names, videos,
-posters, cues and instructions always come from the library.
+A plan decides order, volume, rest, tempo, its own notes and everything its
+page says about it. Names, videos, posters, cues and instructions always come
+from the library.
 
 ## Preview on this Mac
 

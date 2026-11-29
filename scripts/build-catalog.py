@@ -115,6 +115,35 @@ def load_exercises():
     return exercises
 
 
+def text(value):
+    return isinstance(value, str) and value.strip() != ""
+
+
+def check_copy(plan, where):
+    """The page shows a plan from its plan file alone, so the text it needs must be there."""
+    hero = plan.get("hero")
+    headline = hero.get("headline") if isinstance(hero, dict) else None
+    if not (isinstance(headline, list) and len(headline) == 2 and all(map(text, headline))):
+        errors.append(f"{where}: hero needs a headline of two lines")
+    if not (isinstance(hero, dict) and text(hero.get("intro"))):
+        errors.append(f"{where}: hero needs an intro")
+    source = plan.get("source")
+    if source is not None and not (isinstance(source, dict) and text(source.get("title")) and text(source.get("url"))):
+        errors.append(f"{where}: source needs a title and a url")
+    # A warm-up or cool-down is optional (the app has its own), but one that is there must be complete
+    for key in ("warmup", "cooldown"):
+        phase = plan.get(key)
+        if phase is None:
+            continue
+        missing = [field for field in ("subtitle", "badge") if not (isinstance(phase, dict) and text(phase.get(field)))]
+        steps = phase.get("steps") if isinstance(phase, dict) else None
+        if not (isinstance(steps, list) and steps
+                and all(isinstance(s, dict) and text(s.get("name")) and text(s.get("detail")) for s in steps)):
+            missing.append("steps, each with a name and a detail")
+        if missing:
+            errors.append(f"{where}: {key} is only partly filled in; it needs {', '.join(missing)}")
+
+
 def load_plans(known_ids):
     plans = []
     for path in sorted(APP.glob("*/plan.json")):
@@ -133,6 +162,7 @@ def load_plans(known_ids):
                     errors.append(f"{where}: {ident} is listed more than once")
             if not (path.parent / plan["page"]).is_file():
                 errors.append(f"{where}: page '{plan['page']}' does not exist")
+            check_copy(plan, where)
             plans.append({
                 "id": plan["id"],
                 "title": plan["title"],

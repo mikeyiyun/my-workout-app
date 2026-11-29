@@ -8,7 +8,7 @@
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
 <link rel="manifest" href="manifest.webmanifest" />
 <meta name="apple-mobile-web-app-title" content="Tennis Gym" />
-<title>Training Plan — Pro Tennis Gym Workout</title>
+<title>Training Plan</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -265,18 +265,19 @@
   <a class="back-link home-link" href="../">← All plans and exercises</a>
   <a class="back-link home-link history-link" href="../history.html" data-history-link hidden>History →</a>
 
+  <!-- The hero, source credit, footer, warm-up and cool-down come from plan.json -->
   <header class="hero">
-    <span class="kicker"><i></i> Joaquin Bianchi · Road to 800 ATP</span>
-    <h1>Strong. Explosive.<br><span>Fast on court.</span></h1>
-    <p class="lede">A pro tennis gym session turned into a follow-along plan — 10 exercises in 4 blocks. Each step loops a 2-second clip cut straight from the original reel. Plan your sets, reps and weights below, log every set during the workout, then get a full summary when you finish.</p>
-    <div class="meta"><span>⏱ ~60–75 min</span><span id="metaSets">Loading…</span><span>Effort: leave 2–3 reps in reserve</span><span>Gym equipment needed</span></div>
-    <p class="source">Source workout: <a href="https://www.instagram.com/reel/DgP0ntiRCP0/" target="_blank" rel="noopener">Joaquin Bianchi on Instagram — “Gym Workout As a Pro Tennis Player”</a> · Punta Cana</p>
+    <span class="kicker" id="heroKicker" hidden><i></i> <span></span></span>
+    <h1 id="heroHeadline"></h1>
+    <p class="lede" id="heroIntro"></p>
+    <div class="meta" id="heroMeta"><span id="metaSets">Loading…</span></div>
+    <p class="source" id="heroSource" hidden></p>
   </header>
 
   <div class="howto">
     <div><b>🎾 Pick your load</b><p>Each exercise starts at a suggested total weight. Change it to a load where the last reps are hard but clean — or switch to a band — then adjust it set by set as you train.</p></div>
     <div><b>🔁 Log set by set</b><p>On the Workout page, tap Start to time a set, then Done when you finish — your rest timer starts. Each set keeps its own reps and total weight (or band).</p></div>
-    <div><b>▶️ Watch first</b><p>Each step loops a 2-sec clip from the reel itself, showing the move exactly as he does it.</p></div>
+    <div><b>▶️ Watch first</b><p id="watchTip">Each step loops a short clip showing the move.</p></div>
   </div>
 
   <div class="phase" style="margin-bottom:6px"><div class="phase-head"><div><h2>Plan your workout</h2><p class="phase-sub">Watch each clip, then pick your default sets, reps and weight (or band). Every set starts with these values, and you can still change any set during the workout.</p></div><span class="badge">Before you start</span></div></div>
@@ -285,13 +286,13 @@
   <div id="planBlocks"><p class="plan-bw" id="loadMsg" role="status">Loading exercises…</p></div>
 
   <!-- SAFETY -->
-  <div class="safety"><strong>⚠️ Train smart</strong><p>Stop and modify any move if you feel sharp pain. This plan is general training information from a public workout video — it isn’t medical advice. If you’re new to lifting, get a coach to check your squat and hinge form first.</p></div>
+  <div class="safety"><strong>⚠️ Train smart</strong><p id="safetyText">Stop and modify any move if you feel sharp pain. This plan is general training information — it isn’t medical advice. If you’re new to lifting, get a coach to check your form first.</p></div>
 
   <div class="start-bar">
     <button class="tbtn primary big-btn" id="startWorkoutBtn" type="button" disabled>Start Workout →</button>
   </div>
 
-  <footer>Built from Joaquin Bianchi’s reel — <a href="https://www.instagram.com/reel/DgP0ntiRCP0/" target="_blank" rel="noopener">instagram.com/reel/DgP0ntiRCP0</a>. Every clip is a 2-second cut from that reel, looping in place.</footer>
+  <footer id="planFooter" hidden></footer>
   </main>
 
   <!-- ================= PAGE 2: WORKOUT ================= -->
@@ -352,13 +353,8 @@
 
   <!-- WARM-UP -->
   <section class="phase">
-    <div class="phase-head"><div><h2>Warm-up</h2><p class="phase-sub">Get blood flowing and joints ready — don’t skip this before heavy squats and jumps.</p></div><span class="badge">5–8 min</span></div>
-    <ul class="checklist">
-      <li>Light cardio<small>2–3 min bike, row, jog or skipping</small></li>
-      <li>Leg swings<small>Front-to-back + side-to-side, 10 each way per leg</small></li>
-      <li>Bodyweight squats<small>10–15 slow reps, full depth you can control</small></li>
-      <li>Arm circles<small>10 forward + 10 backward, small to large</small></li>
-    </ul>
+    <div class="phase-head"><div><h2>Warm-up</h2><p class="phase-sub" id="warmupSub"></p></div><span class="badge" id="warmupBadge"></span></div>
+    <ul class="checklist" id="warmupSteps"></ul>
     <div class="phase-timer" data-phase="warmup">
       <span class="clock-label">Warm-up time</span>
       <span class="clock-display">00:00</span>
@@ -373,14 +369,8 @@
 
   <!-- COOL-DOWN -->
   <section class="phase">
-    <div class="phase-head"><div><h2>Cool-down</h2><p class="phase-sub">Bring your heart rate down and restore range of motion.</p></div><span class="badge">5 min</span></div>
-    <ul class="checklist">
-      <li>Easy breathing<small>1–2 min slow nasal breathing, walk it out</small></li>
-      <li>Quad stretch<small>30–45s per side, knees together</small></li>
-      <li>Hip-flexor stretch<small>30–45s per side, tall torso</small></li>
-      <li>Hamstring stretch<small>30–45s per side, flat back</small></li>
-      <li>Thoracic rotations<small>6–8 slow reps per side, open-book style</small></li>
-    </ul>
+    <div class="phase-head"><div><h2>Cool-down</h2><p class="phase-sub" id="cooldownSub"></p></div><span class="badge" id="cooldownBadge"></span></div>
+    <ul class="checklist" id="cooldownSteps"></ul>
     <div class="phase-timer" data-phase="cooldown">
       <span class="clock-label">Cool-down time</span>
       <span class="clock-display">00:00</span>
@@ -421,6 +411,7 @@
 <script src="../storage.js"></script>
 <script src="../session.js"></script>
 <script src="../preview.js"></script>
+<script src="../plan.js"></script>
 <script>var pagePreview = WorkoutPreview.page({ timeouts: false }); /* this page ends its own timed-out workout */</script>
 <script>
 function startApp(plan){
@@ -1677,9 +1668,65 @@ function startVideos(){
     holder.textContent = '';
     holder.appendChild(frag);
   }
+  /* A link out of the app. Only web addresses become links, so a plan can never run script through one. */
+  function outLink(text, url){
+    if(!/^https?:\/\//i.test(url || '')) return document.createTextNode(text);
+    var a = el('a', null, text);
+    a.href = url; a.target = '_blank'; a.rel = 'noopener';
+    return a;
+  }
+  function renderPhase(key, phase){
+    document.getElementById(key + 'Sub').textContent = phase.subtitle;
+    document.getElementById(key + 'Badge').textContent = phase.badge;
+    var list = document.getElementById(key + 'Steps');
+    list.textContent = '';
+    phase.steps.forEach(function(step){
+      var li = list.appendChild(el('li', null, step.name));
+      li.appendChild(el('small', null, step.detail));
+    });
+  }
+  /* Everything the page says about this plan: title, hero, source credit, footer, warm-up and cool-down */
+  function renderCopy(plan){
+    var hero = plan.hero, source = plan.source;
+    document.title = 'Training Plan — ' + plan.title;
+    if(hero.kicker){
+      var kicker = document.getElementById('heroKicker');
+      kicker.querySelector('span').textContent = hero.kicker;
+      kicker.hidden = false;
+    }
+    var h1 = document.getElementById('heroHeadline');
+    h1.appendChild(document.createTextNode(hero.headline[0]));
+    h1.appendChild(el('br'));
+    h1.appendChild(el('span', null, hero.headline[1]));
+    document.getElementById('heroIntro').textContent = hero.intro;
+    var meta = document.getElementById('heroMeta'), sets = document.getElementById('metaSets');
+    if(hero.duration) meta.insertBefore(el('span', null, '⏱ ' + hero.duration), sets);
+    (hero.facts || []).forEach(function(fact){ meta.appendChild(el('span', null, fact)); });
+    if(source){
+      var credit = document.getElementById('heroSource');
+      credit.appendChild(document.createTextNode('Source workout: '));
+      credit.appendChild(outLink(source.title, source.url));
+      if(source.place) credit.appendChild(document.createTextNode(' · ' + source.place));
+      credit.hidden = false;
+      if(source.footer){
+        /* [text] in the footer is a link to the source */
+        var footer = document.getElementById('planFooter');
+        source.footer.split(/\[([^\]]*)\]/).forEach(function(part, i){
+          footer.appendChild(i % 2 ? outLink(part, source.url) : document.createTextNode(part));
+        });
+        footer.hidden = false;
+      }
+      if(source.watchTip) document.getElementById('watchTip').textContent = source.watchTip;
+      if(source.safety) document.getElementById('safetyText').textContent = source.safety;
+    }
+    renderPhase('warmup', plan.warmup);
+    renderPhase('cooldown', plan.cooldown);
+  }
   Promise.all([getJSON('plan.json'), getJSON(LIBRARY + 'catalog.json')]).then(function(data){
-    renderPlan(data[0], data[1]);
-    startApp(data[0]);
+    var plan = PlanRules.forDisplay(data[0]);
+    renderCopy(plan);
+    renderPlan(plan, data[1]);
+    startApp(plan);
     startVideos();
     document.getElementById('startWorkoutBtn').disabled = false;
   }).catch(function(error){
