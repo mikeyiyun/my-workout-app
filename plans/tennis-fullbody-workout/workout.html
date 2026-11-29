@@ -1279,10 +1279,10 @@ function startApp(plan){
     };
   }
   function saveWorkout(){
-    storage.saveWorkout(plan.id, snapshot());
+    storage.saveActiveSession(plan.id, snapshot());
   }
   function restoreWorkout(){
-    var data = storage.loadWorkout(plan.id);
+    var data = storage.loadActiveSession(plan.id);
     if(!data || !data.clock || !Array.isArray(data.steps)) return;
     /* Saved exercises are matched by library ID, so reordering the plan cannot move sets to another exercise.
        Older saves have no IDs: they follow the order in plan.legacySaveOrder. */

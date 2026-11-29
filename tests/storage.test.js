@@ -16,9 +16,9 @@ function memoryLocal(initial) {
 
 const NOW = Date.UTC(2026, 10, 28, 18, 30);
 
-test('an in-progress workout is saved and read back unchanged', () => {
+test('an active session is saved and read back unchanged', () => {
   const storage = WorkoutStorage.create({ local: memoryLocal() });
-  const workout = {
+  const session = {
     savedAt: NOW,
     clock: { state: 'running', elapsed: 125000, ended: false },
     rest: 90,
@@ -31,11 +31,11 @@ test('an in-progress workout is saved and read back unchanged', () => {
     }],
   };
 
-  assert.deepEqual(storage.saveWorkout('tennis-fullbody', workout), { ok: true });
-  assert.deepEqual(storage.loadWorkout('tennis-fullbody'), workout);
+  assert.deepEqual(storage.saveActiveSession('tennis-fullbody', session), { ok: true });
+  assert.deepEqual(storage.loadActiveSession('tennis-fullbody'), session);
 });
 
-test("a workout saved by today's app still loads", () => {
+test("an active session saved by today's app still loads", () => {
   /* Exactly what workout.html wrote before the storage component existed */
   const saved = '{"savedAt":1795804200000,"clock":{"state":"paused","elapsed":1830000,"ended":false},'
     + '"rest":60,"phases":[{"elapsed":300000,"on":false,"done":true,"shelved":false},'
@@ -47,32 +47,32 @@ test("a workout saved by today's app still loads", () => {
     + '"repsTouched":false,"done":false,"start":1795804100000}]}]}';
   const storage = WorkoutStorage.create({ local: memoryLocal({ 'workout:tennis-fullbody:v1': saved }) });
 
-  const workout = storage.loadWorkout('tennis-fullbody');
+  const session = storage.loadActiveSession('tennis-fullbody');
 
-  assert.equal(workout.savedAt, 1795804200000);
-  assert.deepEqual(workout.clock, { state: 'paused', elapsed: 1830000, ended: false });
-  assert.equal(workout.steps[0].rows[0].dur, 41000);
-  assert.equal(workout.steps[0].rows[1].start, 1795804100000);
+  assert.equal(session.savedAt, 1795804200000);
+  assert.deepEqual(session.clock, { state: 'paused', elapsed: 1830000, ended: false });
+  assert.equal(session.steps[0].rows[0].dur, 41000);
+  assert.equal(session.steps[0].rows[1].start, 1795804100000);
 });
 
-test('the saved workout keeps the same storage key and format as today', () => {
+test('the active session keeps the same storage key and format as today', () => {
   const local = memoryLocal();
   const storage = WorkoutStorage.create({ local });
 
-  storage.saveWorkout('tennis-fullbody', { savedAt: NOW, clock: { state: 'idle', elapsed: 0, ended: false } });
+  storage.saveActiveSession('tennis-fullbody', { savedAt: NOW, clock: { state: 'idle', elapsed: 0, ended: false } });
 
   assert.equal(local.raw('workout:tennis-fullbody:v1'),
     '{"savedAt":' + NOW + ',"clock":{"state":"idle","elapsed":0,"ended":false}}');
 });
 
-test('no saved workout reads back as nothing', () => {
+test('no saved active session reads back as nothing', () => {
   const storage = WorkoutStorage.create({ local: memoryLocal() });
-  assert.equal(storage.loadWorkout('tennis-fullbody'), null);
+  assert.equal(storage.loadActiveSession('tennis-fullbody'), null);
 });
 
-test('a damaged saved workout reads back as nothing', () => {
+test('a damaged saved active session reads back as nothing', () => {
   const storage = WorkoutStorage.create({ local: memoryLocal({ 'workout:tennis-fullbody:v1': '{not json' }) });
-  assert.equal(storage.loadWorkout('tennis-fullbody'), null);
+  assert.equal(storage.loadActiveSession('tennis-fullbody'), null);
 });
 
 test('a save that the browser refuses is reported as failed', () => {
@@ -80,14 +80,14 @@ test('a save that the browser refuses is reported as failed', () => {
   local.setItem = () => { throw new Error('QuotaExceededError'); };
   const storage = WorkoutStorage.create({ local });
 
-  assert.equal(storage.saveWorkout('tennis-fullbody', { savedAt: NOW }).ok, false);
+  assert.equal(storage.saveActiveSession('tennis-fullbody', { savedAt: NOW }).ok, false);
 });
 
-test('with no browser storage at all, the workout saves report failure and nothing throws', () => {
+test('with no browser storage at all, saving the active session reports failure and nothing throws', () => {
   const storage = WorkoutStorage.create({ local: null });
 
-  assert.equal(storage.saveWorkout('tennis-fullbody', { savedAt: NOW }).ok, false);
-  assert.equal(storage.loadWorkout('tennis-fullbody'), null);
+  assert.equal(storage.saveActiveSession('tennis-fullbody', { savedAt: NOW }).ok, false);
+  assert.equal(storage.loadActiveSession('tennis-fullbody'), null);
 });
 
 test('the history preview is off by default', () => {
@@ -116,7 +116,7 @@ test('every storage name starts with "workout"', () => {
   const local = memoryLocal();
   const storage = WorkoutStorage.create({ local });
 
-  storage.saveWorkout('tennis-fullbody', { savedAt: NOW });
+  storage.saveActiveSession('tennis-fullbody', { savedAt: NOW });
   storage.setPreview(true);
 
   assert.ok(local.keys().length >= 2);

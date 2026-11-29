@@ -6,7 +6,7 @@
   if(typeof module === 'object' && module.exports) module.exports = factory();
   else root.WorkoutStorage = factory();
 })(typeof self !== 'undefined' ? self : this, function(){
-  function workoutKey(planId){ return 'workout:' + planId + ':v1'; }
+  function activeSessionKey(planId){ return 'workout:' + planId + ':v1'; }
   var PREVIEW_KEY = 'workout:preview';
 
   /* options.local: localStorage or a stand-in with getItem, setItem and removeItem; null if unavailable.
@@ -14,13 +14,13 @@
   function create(options){
     var local = options.local;
 
-    /* In-progress workout: synchronous, so it can still be saved as the page closes */
-    function saveWorkout(planId, workout){
-      try{ local.setItem(workoutKey(planId), JSON.stringify(workout)); return { ok: true }; }
+    /* Active session: synchronous, so it can still be saved as the page closes */
+    function saveActiveSession(planId, session){
+      try{ local.setItem(activeSessionKey(planId), JSON.stringify(session)); return { ok: true }; }
       catch(e){ return { ok: false, error: e }; }
     }
-    function loadWorkout(planId){
-      try{ return JSON.parse(local.getItem(workoutKey(planId))); }
+    function loadActiveSession(planId){
+      try{ return JSON.parse(local.getItem(activeSessionKey(planId))); }
       catch(e){ return null; }
     }
 
@@ -38,7 +38,7 @@
       catch(e){ return { ok: false, error: e }; }
     }
 
-    return { saveWorkout: saveWorkout, loadWorkout: loadWorkout, previewOn: previewOn, setPreview: setPreview,
+    return { saveActiveSession: saveActiveSession, loadActiveSession: loadActiveSession, previewOn: previewOn, setPreview: setPreview,
       sessions: options.sessions || null };
   }
 
