@@ -6,4 +6,5 @@
 !/library/
 !/plans/
 !/scripts/
+!/tests/
 .DS_Store

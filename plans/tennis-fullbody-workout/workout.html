@@ -405,6 +405,7 @@
   </main>
 </div>
 
+<script src="../storage.js"></script>
 <script>
 function startApp(plan){
   /* Plan cards are built by renderPlan; a matching logging card is built for the Workout page.
@@ -1255,7 +1256,7 @@ function startApp(plan){
   }
   workoutEndBtn.addEventListener('click', endWorkout);
   /* ---------- Saved workout: kept in this browser only, restored on reopen ---------- */
-  var SAVE_KEY = 'workout:' + plan.id + ':v1';
+  var storage = WorkoutStorage.browser();
   var STALE_MS = 6 * 60 * 60 * 1000; /* a clock left running longer than this comes back paused */
   function snapshot(){
     return {
@@ -1278,11 +1279,10 @@ function startApp(plan){
     };
   }
   function saveWorkout(){
-    try{ localStorage.setItem(SAVE_KEY, JSON.stringify(snapshot())); }catch(e){}
+    storage.saveWorkout(plan.id, snapshot());
   }
   function restoreWorkout(){
-    var data = null;
-    try{ data = JSON.parse(localStorage.getItem(SAVE_KEY)); }catch(e){}
+    var data = storage.loadWorkout(plan.id);
     if(!data || !data.clock || !Array.isArray(data.steps)) return;
     /* Saved exercises are matched by library ID, so reordering the plan cannot move sets to another exercise.
        Older saves have no IDs: they follow the order in plan.legacySaveOrder. */
