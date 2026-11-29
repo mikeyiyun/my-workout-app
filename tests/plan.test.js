@@ -87,3 +87,38 @@ test('changing the shown warm-up never changes the app’s own', () => {
 
   assert.deepEqual(PlanRules.forDisplay(plan()).warmup, APP_WARMUP);
 });
+
+/* The plan index as the build script writes it: IDs are opaque, and only the address names which plan runs */
+const INDEX = { plans: [
+  { id: 'PL-0001', title: 'First plan', file: 'plans/PL-0001-first/plan.json' },
+  { id: 'tennis-fullbody', title: 'Pro Tennis Gym Workout', file: 'plans/tennis-fullbody/plan.json' }
+] };
+
+test('the plan named in the address is found in the index', () => {
+  assert.deepEqual(PlanRules.fromAddress(INDEX, '?plan=tennis-fullbody'), INDEX.plans[1]);
+});
+
+test('an address naming no plan in the index, or no plan at all, finds nothing', () => {
+  assert.equal(PlanRules.fromAddress(INDEX, '?plan=PL-9999'), null);
+  assert.equal(PlanRules.fromAddress(INDEX, '?plan='), null);
+  assert.equal(PlanRules.fromAddress(INDEX, ''), null);
+  assert.equal(PlanRules.fromAddress({ plans: [] }, '?plan=PL-0001'), null);
+});
+
+test('the link to run a plan opens the shared workout page for it, and finds the same plan again', () => {
+  assert.equal(PlanRules.link('tennis-fullbody'), 'workout.html?plan=tennis-fullbody');
+  assert.equal(PlanRules.link('PL-0001'), 'workout.html?plan=PL-0001');
+
+  const odd = { plans: [{ id: 'a b&c=d#e' }] }; /* a device-made ID is still opaque */
+  const link = PlanRules.link('a b&c=d#e');
+  assert.equal(link, 'workout.html?plan=a%20b%26c%3Dd%23e');
+  assert.equal(PlanRules.fromAddress(odd, link.slice(link.indexOf('?'))), odd.plans[0]);
+});
+
+test('every plan in the generated plan index links to the shared page the way the app does', () => {
+  const index = require('../library/plans.json');
+
+  assert.ok(index.plans.length > 0);
+  for (const entry of index.plans) assert.equal(entry.url, PlanRules.link(entry.id));
+  assert.equal(PlanRules.fromAddress(index, '?plan=tennis-fullbody').title, 'Pro Tennis Gym Workout');
+});

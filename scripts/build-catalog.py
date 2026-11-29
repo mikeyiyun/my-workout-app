@@ -5,16 +5,16 @@
   python3 scripts/build-catalog.py --check  fail if anything is wrong or out of date
 
 Generated (do not edit by hand):
-  library/catalog.json, library/CATALOG.md, app/plans.json
+  library/catalog.json, library/CATALOG.md, library/plans.json
 """
 import json
 import re
 import sys
 from pathlib import Path
+from urllib.parse import quote
 
 ROOT = Path(__file__).resolve().parent.parent
 LIBRARY = ROOT / "library"
-APP = ROOT / "app"
 
 # Allowed attribute values. To add one, add it here and in library/README.md.
 BODY = ["legs", "glutes", "chest", "back", "shoulders", "arms", "core"]
@@ -144,9 +144,15 @@ def check_copy(plan, where):
             errors.append(f"{where}: {key} is only partly filled in; it needs {', '.join(missing)}")
 
 
+def run_link(ident):
+    """The shared workout page's address for a plan, relative to the app root. The same as PlanRules.link
+    in app/plan.js: quote() here encodes exactly what encodeURIComponent does there."""
+    return "workout.html?plan=" + quote(ident, safe="-_.!~*'()")
+
+
 def load_plans(known_ids):
     plans = []
-    for path in sorted(APP.glob("*/plan.json")):
+    for path in sorted((LIBRARY / "plans").glob("*/plan.json")):
         where = path.relative_to(ROOT)
         try:
             plan = json.loads(path.read_text(encoding="utf-8"))
@@ -160,14 +166,15 @@ def load_plans(known_ids):
                     errors.append(f"{where}: {ident} is not in the library")
                 if ids.count(ident) > 1:
                     errors.append(f"{where}: {ident} is listed more than once")
-            if not (path.parent / plan["page"]).is_file():
-                errors.append(f"{where}: page '{plan['page']}' does not exist")
+            if "page" in plan:
+                errors.append(f"{where}: remove 'page'; every plan runs on the shared workout page")
             check_copy(plan, where)
             plans.append({
                 "id": plan["id"],
                 "title": plan["title"],
                 "summary": plan["summary"],
-                "url": f"{path.parent.name}/{plan['page']}",
+                "url": run_link(plan["id"]),
+                "file": str(path.relative_to(LIBRARY)),
                 "exercises": ids,
             })
         except (ValueError, KeyError, TypeError) as problem:
@@ -215,7 +222,7 @@ def main():
     outputs = {
         LIBRARY / "catalog.json": as_json({"attributes": ALLOWED, "exercises": exercises}),
         LIBRARY / "CATALOG.md": catalog_markdown(exercises),
-        APP / "plans.json": as_json({"plans": plans}),
+        LIBRARY / "plans.json": as_json({"plans": plans}),
     }
     stale = [p for p, text in outputs.items()
              if not p.is_file() or p.read_text(encoding="utf-8") != text]

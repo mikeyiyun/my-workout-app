@@ -1,19 +1,23 @@
 # Exercise library
 
-The one place for exercise videos, posters, instructions and attributes. Every
-workout plan picks exercises from here by ID. Browse them in
-[CATALOG.md](CATALOG.md) or on the site's catalog page.
+The one place for exercise videos, posters, instructions and attributes, and
+for the standard plans that pick exercises from here by ID. Browse the
+exercises in [CATALOG.md](CATALOG.md) or on the site's catalog page.
 
 ## Layout
 
 ```
 library/
   catalog.json, CATALOG.md      generated, do not edit
+  plans.json                    generated plan index, do not edit
   exercises/
     EX-0001-barbell-back-squat/
       exercise.md               attributes and instructions
       clip.mp4                  standard demonstration
       poster.jpg                cover image
+  plans/
+    tennis-fullbody/
+      plan.json                 one standard plan
 ```
 
 ## Naming
@@ -62,10 +66,19 @@ Use plain paragraphs and `-` lists; other Markdown shows as typed.
 
 ## Plans
 
-Each plan has an `app/<plan>/plan.json`:
+Each standard plan is a folder under `plans/` holding one `plan.json`. Every
+plan runs on the app's one shared workout page, at `workout.html?plan=<id>`;
+there is no page per plan. `python3 scripts/build-catalog.py` lists each plan
+in `plans.json` (the plan index), which the home page, History and catalog
+read, so a new plan folder shows up there with no other edits. Each index entry
+carries the plan's `url` (the shared page's link) and `file` (where its
+`plan.json` is, since a folder name need not match the ID).
+
+The fields of `plan.json`:
 
 - Plan: `id` (never change it, saved workouts use it), `title`, `summary`,
-  `page`, `hero`, `blocks`. Optional: `source`, `warmup`, `cooldown`.
+  `hero`, `blocks`. Optional: `source`, `warmup`, `cooldown`,
+  `legacySaveOrder` (for sessions saved by an older version of the page).
 - Hero (the top of the plan page): `headline` (two lines; the second is
   emphasised), `intro`. Optional: `kicker` (the small label above),
   `duration` (shown with ⏱), `facts` (more chips after the set count).

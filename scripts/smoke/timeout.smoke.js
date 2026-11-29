@@ -7,7 +7,7 @@ const { spawn } = require('node:child_process');
 const path = require('node:path');
 
 const KEY = 'workout:tennis-fullbody:v1';
-const WORKOUT = 'tennis-fullbody-workout/workout.html';
+const WORKOUT = 'workout.html?plan=tennis-fullbody';
 
 /* python3 -m http.server on port 0 picks a free port and prints it */
 function serve() {
@@ -92,7 +92,7 @@ async function main() {
   await check('a workout left under 6 hours resumes as before', async () => {
     const { context, page } = await device('history');
     await startAndDoOneSet(page);
-    await page.goto(base + WORKOUT + '?age=5#workout');
+    await page.goto(base + WORKOUT + '&age=5#workout');
     await ready(page);
     const a = await active(page);
     assert.notEqual(a.clock.state, 'idle');

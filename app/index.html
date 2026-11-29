@@ -5,7 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
 <title>Workout Planner</title>
-<link rel="icon" href="tennis-fullbody-workout/icons/icon-192.png">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="apple-mobile-web-app-title" content="Tennis Gym">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="site.css">
 </head>
@@ -50,7 +53,7 @@
     });
   }
   var plans = document.getElementById('plans');
-  getJSON('plans.json').then(function(data){
+  getJSON('library/plans.json').then(function(data){
     plans.textContent = '';
     data.plans.forEach(function(plan){
       var a = plans.appendChild(el('a', 'card link-card'));

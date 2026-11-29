@@ -40,5 +40,16 @@
     return shown;
   }
 
-  return { forDisplay: forDisplay };
+  /* The plan index entry for the plan named in a page address's query (such as "?plan=PL-0001"), or null */
+  function fromAddress(index, search){
+    var id = new URLSearchParams(search).get('plan');
+    var plans = (index && index.plans) || [];
+    for(var i = 0; i < plans.length; i++) if(plans[i].id === id) return plans[i];
+    return null;
+  }
+
+  /* The address that runs a plan on the shared workout page, relative to the app root */
+  function link(id){ return 'workout.html?plan=' + encodeURIComponent(id); }
+
+  return { forDisplay: forDisplay, fromAddress: fromAddress, link: link };
 });
