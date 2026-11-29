@@ -16,4 +16,4 @@ npm test
 ```
 
 `timeout.smoke.js` checks the 6-hour workout timeout: saving and clearing from History, resuming under 6 hours,
-a tab left open, which controls count as workout actions, and the preview off. It serves `plans/` itself on a free port.
+a tab left open, which controls count as workout actions, and the preview off. It serves `app/` itself on a free port.

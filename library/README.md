@@ -62,7 +62,7 @@ Use plain paragraphs and `-` lists; other Markdown shows as typed.
 
 ## Plans
 
-Each plan has a `plans/<plan>/plan.json`:
+Each plan has an `app/<plan>/plan.json`:
 
 - Plan: `id` (never change it, saved workouts use it), `title`, `summary`,
   `page`, `blocks`.
@@ -79,10 +79,10 @@ The pages load JSON files, which browsers block when a file is double-clicked.
 From the project root:
 
 ```
-python3 -m http.server 8000 --directory plans
+python3 -m http.server 8000 --directory app
 ```
 
-Then open <http://localhost:8000/>. `plans/library` is a link to `../library`;
+Then open <http://localhost:8000/>. `app/library` is a link to `../library`;
 keep it, because it is how the site publishes this folder.
 
 ### Checking the workout timeout by hand

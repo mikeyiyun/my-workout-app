@@ -5,7 +5,7 @@
   python3 scripts/build-catalog.py --check  fail if anything is wrong or out of date
 
 Generated (do not edit by hand):
-  library/catalog.json, library/CATALOG.md, plans/plans.json
+  library/catalog.json, library/CATALOG.md, app/plans.json
 """
 import json
 import re
@@ -14,7 +14,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 LIBRARY = ROOT / "library"
-PLANS = ROOT / "plans"
+APP = ROOT / "app"
 
 # Allowed attribute values. To add one, add it here and in library/README.md.
 BODY = ["legs", "glutes", "chest", "back", "shoulders", "arms", "core"]
@@ -117,7 +117,7 @@ def load_exercises():
 
 def load_plans(known_ids):
     plans = []
-    for path in sorted(PLANS.glob("*/plan.json")):
+    for path in sorted(APP.glob("*/plan.json")):
         where = path.relative_to(ROOT)
         try:
             plan = json.loads(path.read_text(encoding="utf-8"))
@@ -185,7 +185,7 @@ def main():
     outputs = {
         LIBRARY / "catalog.json": as_json({"attributes": ALLOWED, "exercises": exercises}),
         LIBRARY / "CATALOG.md": catalog_markdown(exercises),
-        PLANS / "plans.json": as_json({"plans": plans}),
+        APP / "plans.json": as_json({"plans": plans}),
     }
     stale = [p for p, text in outputs.items()
              if not p.is_file() or p.read_text(encoding="utf-8") != text]

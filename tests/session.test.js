@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const SessionRules = require('../plans/session.js');
+const SessionRules = require('../app/session.js');
 
 test('at least 75% of sets done is completed, below it is partial, with no rounding', () => {
   assert.equal(SessionRules.status(30, 40, 'finish'), 'completed');

@@ -5,11 +5,11 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 
-const APP = path.join(__dirname, '..', 'plans');
+const APP = path.join(__dirname, '..', 'app');
 const STORAGE_ONLY_IN = path.join(APP, 'storage.js');
 const BROWSER_STORAGE = /\b(localStorage|sessionStorage|indexedDB)\b/;
 
-/* plans/library links to ../library, which holds content, not code */
+/* app/library links to ../library, which holds content, not code */
 function files(dir) {
   return fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
     const full = path.join(dir, entry.name);

@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const WorkoutStorage = require('../plans/storage.js');
+const WorkoutStorage = require('../app/storage.js');
 
 /* A stand-in for the browser's localStorage, kept in memory */
 function memoryLocal(initial) {

@@ -1,5 +1,5 @@
 /* Smoke test: the 6-hour workout timeout in the real pages, in headless Chromium.
-   Serves plans/ on a free port, drives the workout, History and home pages, and checks what is stored.
+   Serves app/ on a free port, drives the workout, History and home pages, and checks what is stored.
    Usage (from scripts/smoke): npm run setup once, then npm test. Exits 1 on the first failure. */
 const { chromium } = require('playwright');
 const assert = require('node:assert/strict');
@@ -12,7 +12,7 @@ const WORKOUT = 'tennis-fullbody-workout/workout.html';
 /* python3 -m http.server on port 0 picks a free port and prints it */
 function serve() {
   const server = spawn('python3', ['-u', '-m', 'http.server', '0', '--bind', '127.0.0.1',
-    '--directory', path.join(__dirname, '..', '..', 'plans')]);
+    '--directory', path.join(__dirname, '..', '..', 'app')]);
   return new Promise((resolve, reject) => {
     server.on('error', reject);
     server.stdout.on('data', (chunk) => {

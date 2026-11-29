@@ -1,8 +1,8 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const WorkoutStorage = require('../plans/storage.js');
-const WorkoutPreview = require('../plans/preview.js');
-const SessionRules = require('../plans/session.js');
+const WorkoutStorage = require('../app/storage.js');
+const WorkoutPreview = require('../app/preview.js');
+const SessionRules = require('../app/session.js');
 
 /* A stand-in for the browser's localStorage, kept in memory */
 function memoryLocal() {
