@@ -171,10 +171,12 @@
       return r.json();
     });
     preview.plansMoved = preview.planIndex.then(function(index){
-      return storage.movePlans(PlanRules.moves(index));
-    }).then(function(result){
-      if(!result.ok) console.error('Moving saved data to a plan’s new ID failed; it will be tried again next time', result.error);
-    }, function(){});
+      return storage.movePlans(PlanRules.moves(index)).then(function(result){
+        if(!result.ok) console.error('Moving saved data to a plan’s new ID failed; it will be tried again next time', result.error);
+      });
+    }, function(){ /* no plan index (offline, say): moved on a later open */ }).catch(function(error){
+      console.error('Saved data could not be moved to plans’ new IDs', error); /* a page without plan.js, say; scripts/check-pages.js checks */
+    });
     var checkTimeouts = !options || options.timeouts !== false;
     preview.timeoutsChecked = preview.plansMoved.then(function(){ return checkTimeouts ? endTimedOut() : null; });
     if(checkTimeouts) document.addEventListener('visibilitychange', function(){ if(document.visibilityState === 'visible') endTimedOut(); });

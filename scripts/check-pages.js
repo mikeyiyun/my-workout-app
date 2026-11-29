@@ -4,6 +4,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
+const { execFileSync } = require('node:child_process');
 
 const APP = path.join(__dirname, '..', 'app');
 const STORAGE_ONLY_IN = path.join(APP, 'storage.js');
@@ -58,8 +59,35 @@ if (versions.size > 1) {
   problems.push('Pages use different app versions; use one everywhere:\n  ' + [...versions.values()].map((l) => l[0]).join('\n  '));
 }
 
+/* WorkoutPreview.page() uses all four app scripts (it moves saved data with PlanRules before anything reads it),
+   and a missing one fails only in a console message, so every page that calls it loads them first */
+const PAGE_NEEDS = ['storage.js', 'session.js', 'preview.js', 'plan.js'];
+for (const file of files(APP).filter((f) => f.endsWith('.html'))) {
+  const name = path.relative(path.join(__dirname, '..'), file);
+  const html = fs.readFileSync(file, 'utf8');
+  const call = html.indexOf('WorkoutPreview.page(');
+  if (call < 0) continue;
+  for (const script of PAGE_NEEDS) {
+    const at = html.search(new RegExp(`<script[^>]*\\ssrc="${script.replace('.', '\\.')}[?"]`));
+    if (at < 0 || at > call) problems.push(`${name}: load ${script} before WorkoutPreview.page() is called`);
+  }
+}
+
+/* --staged (the pre-commit hook): a commit that changes an app .js or .css file must raise the app version too.
+   CI checks a commit already made, so it skips this. */
+if (process.argv.includes('--staged')) {
+  const git = (args) => execFileSync('git', args, { cwd: path.join(__dirname, '..'), encoding: 'utf8' });
+  const version = (spec) => { try { return (/\?v=([^&"]+)"/.exec(git(['show', spec])) || [])[1]; } catch (e) { return null; } };
+  const changed = git(['diff', '--cached', '--name-only']).split('\n')
+    .filter((f) => /^app\/.*\.(js|css)$/.test(f) && !f.startsWith('app/library/'));
+  const before = version('HEAD:app/index.html'), after = version(':app/index.html');
+  if (changed.length && before && before === after) {
+    problems.push(`${changed.join(', ')} changed, but the app version is still ?v=${before}; raise it on every page`);
+  }
+}
+
 if (problems.length) {
   console.error(problems.join('\n'));
   process.exit(1);
 }
-console.log('OK: every script parses, only storage.js touches browser storage, and every page loads the same app version');
+console.log('OK: every script parses, only storage.js touches browser storage, every page loads the app scripts it needs and the same app version');
