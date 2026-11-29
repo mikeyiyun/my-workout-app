@@ -274,7 +274,7 @@
   </header>
 
   <div class="howto">
-    <div><b>🎾 Pick your load</b><p>No weights were given in the reel. Choose a load where the last reps are hard but clean — set the default weight (or band) for each exercise below, then adjust it set by set as you train.</p></div>
+    <div><b>🎾 Pick your load</b><p>Each exercise starts at a suggested total weight. Change it to a load where the last reps are hard but clean — or switch to a band — then adjust it set by set as you train.</p></div>
     <div><b>🔁 Log set by set</b><p>On the Workout page, tap Start to time a set, then Done when you finish — your rest timer starts. Each set keeps its own reps and total weight (or band).</p></div>
     <div><b>▶️ Watch first</b><p>Each step loops a 2-sec clip from the reel itself, showing the move exactly as he does it.</p></div>
   </div>
@@ -437,7 +437,7 @@ function startApp(plan){
       workoutList.appendChild(head);
     }
     var step = el('article', 'step');
-    ['data-sets','data-reps','data-weight-label','data-side-note'].forEach(function(a){
+    ['data-sets','data-reps','data-weight-label','data-weight-default','data-side-note'].forEach(function(a){
       if(card.hasAttribute(a)) step.setAttribute(a, card.getAttribute(a));
     });
     /* Same clip as the plan card; copied before the click-to-play script adds its buttons */
@@ -820,7 +820,7 @@ function startApp(plan){
     wWrap.appendChild(lab);
     var inp = document.createElement('input');
     inp.type = 'number'; inp.min = '0'; inp.step = 'any'; inp.inputMode = 'decimal';
-    inp.placeholder = 'optional'; inp.id = wId; inp.className = 'weight-input';
+    inp.placeholder = 'lb'; inp.id = wId; inp.className = 'weight-input';
     inp.setAttribute('aria-label', 'Default total weight in pounds');
     inp.addEventListener('input', function(){ p.weight = inp.value; seedUntouchedRows(step); });
     wWrap.appendChild(inp);
@@ -1035,7 +1035,7 @@ function startApp(plan){
     step._toggleUis = []; step._planUis = []; step._setsVals = []; step._minusBtns = []; step._plusBtns = [];
     var nSets = parseInt(step.getAttribute('data-sets'),10) || 4;
     var target = parseInt(step.getAttribute('data-reps'),10) || 0;
-    step._plan = { sets: nSets, reps: target, mode: 'weight', band: 'Medium', weight: '' };
+    step._plan = { sets: nSets, reps: target, mode: 'weight', band: 'Medium', weight: step.getAttribute('data-weight-default') || '' };
     step._mode = step._plan.mode;
     var tracker = step.querySelector('.tracker');
     var wLabel = step.getAttribute('data-weight-label');
@@ -1576,7 +1576,10 @@ function startVideos(){
     card.setAttribute('data-id', ex.id);
     card.setAttribute('data-sets', item.sets);
     card.setAttribute('data-reps', item.reps);
-    if(ex.load !== 'none') card.setAttribute('data-weight-label', 'Total weight (lb)');
+    if(ex.load !== 'none'){
+      card.setAttribute('data-weight-label', 'Total weight (lb)');
+      if(item.weight != null) card.setAttribute('data-weight-default', item.weight); /* the plan's suggested starting weight */
+    }
     if(perSide) card.setAttribute('data-side-note', 'Reps are per side — one set row covers both sides.');
     var video = el('video');
     video.src = LIBRARY + ex.folder + '/clip.mp4';
