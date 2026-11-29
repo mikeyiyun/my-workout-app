@@ -404,7 +404,7 @@
     <div id="summaryList"></div>
     <p class="time-note">Tap an exercise to see its sets. Times come from each set’s Start and Done taps, so rest and paused time are left out. “—” means the set has no time.</p>
     <div class="summary-actions">
-      <button class="tbtn primary" id="summaryReset">Finish &amp; reset — start over</button>
+      <button class="tbtn primary" id="summaryReset">Done — back to all plans</button>
     </div>
   </section>
   </main>
@@ -1207,16 +1207,21 @@ function startApp(plan){
       : 'Reset this workout? Logged sets and the clock will be cleared. Your plan is kept.';
     if(window.confirm(question)) resetAll();
   });
-  /* Reset on the Summary keeps the saved session. A session meant for History is cleared only once it is there,
+  /* The Summary's button clears the finished workout and goes back to the home page (the main menu).
+     It keeps the saved session. A session meant for History is cleared only once it is there,
      or once the person chooses to discard it, so a device that can't save never leaves them stuck on the Summary. */
+  function clearAndGoHome(){
+    resetAll(); saveWorkout();
+    location.replace('../');
+  }
   document.getElementById('summaryReset').addEventListener('click', function(){
     var btn = this;
-    if(!SessionRules.endedSession(snapshot())){ resetAll(); return; }
+    if(!SessionRules.endedSession(snapshot())){ clearAndGoHome(); return; }
     btn.disabled = true;
     recordSession().then(function(result){
       btn.disabled = false;
-      if(!result.ok && !window.confirm('This session couldn’t be saved to History. Start over anyway? The session will be lost.')) return;
-      resetAll(); saveWorkout();
+      if(!result.ok && !window.confirm('This session couldn’t be saved to History. Leave anyway? The session will be lost.')) return;
+      clearAndGoHome();
     });
   });
 
