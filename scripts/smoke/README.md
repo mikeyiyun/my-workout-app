@@ -17,3 +17,6 @@ npm test
 
 `timeout.smoke.js` checks the 6-hour workout timeout: saving and clearing from History, resuming under 6 hours,
 a tab left open, which controls count as workout actions, and the preview off. It serves `app/` itself on a free port.
+
+`move.smoke.js` checks that data saved under the Pro Tennis Gym Workout's former ID (`tennis-fullbody`) moves to
+`PL-0001`: the old address resumes the unfinished workout, History keeps every session, and a second open changes nothing.

@@ -6,8 +6,8 @@ const assert = require('node:assert/strict');
 const { spawn } = require('node:child_process');
 const path = require('node:path');
 
-const KEY = 'workout:tennis-fullbody:v1';
-const WORKOUT = 'workout.html?plan=tennis-fullbody';
+const KEY = 'workout:PL-0001:v1';
+const WORKOUT = 'workout.html?plan=PL-0001';
 
 /* python3 -m http.server on port 0 picks a free port and prints it */
 function serve() {

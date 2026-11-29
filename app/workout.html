@@ -409,10 +409,10 @@
   </main>
 </div>
 
-<script src="storage.js?v=1"></script>
-<script src="session.js?v=1"></script>
-<script src="preview.js?v=1"></script>
-<script src="plan.js?v=1"></script>
+<script src="storage.js?v=2"></script>
+<script src="session.js?v=2"></script>
+<script src="preview.js?v=2"></script>
+<script src="plan.js?v=2"></script>
 <script>var pagePreview = WorkoutPreview.page({ timeouts: false }); /* this page ends its own timed-out workout */</script>
 <script>
 function startApp(plan){
@@ -1731,11 +1731,12 @@ function startVideos(){
     msg.textContent = 'This plan doesn’t exist, or its link is wrong. ';
     msg.appendChild(el('a', null, 'See all plans →')).href = './';
   }
-  /* The plan named in the address, from the plan index; a plan the index doesn't list is not found */
-  getJSON(LIBRARY + 'plans.json').then(function(index){
+  /* The plan named in the address, from the plan index; a plan the index doesn't list is not found.
+     The active session is read only once data saved under the plan's former IDs has moved to its ID. */
+  pagePreview.planIndex.then(function(index){
     var entry = PlanRules.fromAddress(index, location.search);
     if(!entry) return null;
-    return Promise.all([getJSON(LIBRARY + entry.file), getJSON(LIBRARY + 'catalog.json')]);
+    return Promise.all([getJSON(LIBRARY + entry.file), getJSON(LIBRARY + 'catalog.json'), pagePreview.plansMoved]);
   }).then(function(data){
     if(!data){ showNotFound(); return; }
     var plan = PlanRules.forDisplay(data[0]);

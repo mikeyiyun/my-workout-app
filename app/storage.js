@@ -53,14 +53,60 @@
     }
 
     var drafts = correctionDrafts(local);
-    var sessions = sessionsApi(options.sessions, unsavedSessions(local));
+    var unsaved = unsavedSessions(local);
+    var sessions = sessionsApi(options.sessions, unsaved);
+    /* Only movePlans rewrites History sessions freely; pages correct them through sessions.correct */
+    var rewriteSessions = sessions.rewrite;
+    delete sessions.rewrite;
+
+    /* Moves what this device saved under plans' former IDs to their current IDs (moves: PlanRules.moves, each
+       { from, to }): the active session, sessions waiting to be saved, and History sessions. Each piece writes the
+       new form before removing the old, so it is safe to interrupt and run again: a second run finds nothing to do.
+       Recorded titles are kept. Resolves { ok: true }, or { ok: false, error } with whatever failed left readable. */
+    function movePlans(moves){
+      var to = {}, errors = [];
+      moves.forEach(function(move){ to[move.from] = move.to; });
+      function moved(record){
+        return record && Object.prototype.hasOwnProperty.call(to, record.planId) ? withPlanId(record, to[record.planId]) : null;
+      }
+      moves.forEach(function(move){
+        var result = moveActiveSession(move.from, move.to);
+        if(!result.ok) errors.push(result.error);
+      });
+      if(!unsaved.rewrite(moved)) errors.push(new Error('Sessions waiting to be saved couldn’t be moved to their plan’s new ID'));
+      return rewriteSessions(moved).then(function(result){
+        if(!result.ok) errors.push(result.error);
+        return errors.length ? { ok: false, error: errors[0] } : { ok: true };
+      });
+    }
+    /* The one under the current ID wins a tie, so a run stopped after writing it only has the former one to remove.
+       An older save with no savedAt counts as saved at 0. */
+    function savedAt(active){ return Number(active.savedAt) || 0; }
+    function moveActiveSession(from, to){
+      var old = loadActiveSession(from);
+      if(!old) return { ok: true };
+      var current = loadActiveSession(to);
+      if(!(current && savedAt(current) >= savedAt(old))){
+        var saved = saveActiveSession(to, old.planId === from ? withPlanId(old, to) : old);
+        if(!saved.ok) return saved;
+      }
+      try{ local.removeItem(activeSessionKey(from)); return { ok: true }; }
+      catch(e){ return { ok: false, error: e }; }
+    }
     /* A deleted session's draft goes too, whichever tab it was made in */
     var removeSession = sessions.remove;
     sessions.remove = function(id, now){
       return removeSession(id, now).then(function(result){ if(result.ok) drafts.clear(id); return result; });
     };
     return { saveActiveSession: saveActiveSession, loadActiveSession: loadActiveSession, activeSessionPlanIds: activeSessionPlanIds, previewOn: previewOn, setPreview: setPreview,
-      sessions: sessions, correctionDrafts: drafts };
+      sessions: sessions, correctionDrafts: drafts, movePlans: movePlans };
+  }
+
+  /* A copy of a saved record with another plan ID */
+  function withPlanId(record, planId){
+    var out = JSON.parse(JSON.stringify(record));
+    out.planId = planId;
+    return out;
   }
 
   /* An object kept as JSON under one localStorage key. Reading never throws: blocked or damaged storage reads as empty.
@@ -136,7 +182,17 @@
     return {
       store: function(record){ var all = map.read(); all[record.id] = record; return map.write(all); },
       release: function(id){ var all = map.read(); delete all[id]; map.write(all); },
-      all: function(){ var all = map.read(); return Object.keys(all).map(function(id){ return all[id]; }); }
+      all: function(){ var all = map.read(); return Object.keys(all).map(function(id){ return all[id]; }); },
+      /* change(record) -> the record to keep in its place, or null to leave it. All are written at once.
+         -> true if nothing needed writing or the write worked */
+      rewrite: function(change){
+        var all = map.read(), changed = false;
+        Object.keys(all).forEach(function(id){
+          var next = change(all[id]);
+          if(next){ all[id] = next; changed = true; }
+        });
+        return !changed || map.write(all);
+      }
     };
   }
 
@@ -183,8 +239,9 @@
   /* Sessions in the history: asynchronous. Every operation resolves with ok true or false and never rejects,
      so the app never says something was saved unless it was.
      store: { insert(record) -> Promise<true if added, false if that ID was already there>,
-       replace(record, allowed) -> Promise<true if replaced, false if that ID isn't there or allowed(stored) is false>;
-         allowed runs before record is written, so it may still adjust record,
+       update(id, change) -> Promise<true if changed, false if that ID isn't there or change(stored) returned null>;
+         change gets a copy of the stored record and returns the record to store in its place (same ID), or null
+         to leave it. Reading and writing are one step, so nothing can change the record in between,
        getAll() -> Promise<records> },
      or null if there is no session store on this device.
      unsaved: ended sessions waiting to be saved (unsavedSessions). */
@@ -223,7 +280,7 @@
        Fails if there is no session with that ID, so a correction never adds one. */
     function correct(record){
       return attempt(function(){
-        return store.replace(record, function(stored){ return onlyCorrected(stored, record); }).then(function(replaced){
+        return store.update(record.id, function(stored){ return onlyCorrected(stored, record) ? record : null; }).then(function(replaced){
           return replaced ? { ok: true } : failed(new Error('This session isn’t in History, or the correction changes what can’t be corrected'));
         });
       });
@@ -236,13 +293,27 @@
     function remove(id, now){
       return attempt(function(){
         var marker = { id: id, updatedAt: now, deletedAt: now }, alreadyDeleted = false;
-        return store.replace(marker, function(stored){
-          if(isMarker(stored)){ alreadyDeleted = true; return false; }
+        return store.update(id, function(stored){
+          if(isMarker(stored)){ alreadyDeleted = true; return null; }
           if(stored.updatedAt > now) marker.updatedAt = stored.updatedAt;
-          return true;
+          return marker;
         }).then(function(replaced){
           return replaced || alreadyDeleted ? { ok: true } : failed(new Error('This session isn’t in History'));
         });
+      });
+    }
+    /* For moving to a plan's new ID (storage's movePlans): change(record) -> the record to store in its place,
+       or null to leave it. Deletion markers are left alone. With no session store there is nothing to change. */
+    function rewrite(change){
+      if(!store) return Promise.resolve({ ok: true });
+      return attempt(function(){
+        return store.getAll().then(function(all){
+          return shown(all).filter(function(s){ return change(s); }).reduce(function(done, s){
+            return done.then(function(){
+              return store.update(s.id, function(stored){ return isMarker(stored) ? null : change(stored); });
+            });
+          }, Promise.resolve());
+        }).then(function(){ return { ok: true }; });
       });
     }
     /* Saves a session that has ended. It is stored on the device first and let go only once it is in History,
@@ -277,7 +348,8 @@
         return Promise.resolve(store.open && store.open()).then(function(){ return { ok: true }; });
       });
     }
-    return { add: add, list: list, get: get, correct: correct, remove: remove, save: save, saveUnsaved: saveUnsaved, available: available };
+    return { add: add, list: list, get: get, correct: correct, remove: remove, save: save, saveUnsaved: saveUnsaved, available: available,
+      rewrite: rewrite };
   }
 
   /* An in-memory session store, for tests. Records are copied in and out, as IndexedDB does. */
@@ -290,9 +362,11 @@
         records[record.id] = clone(record);
         return Promise.resolve(true);
       },
-      replace: function(record, allowed){
-        if(!Object.prototype.hasOwnProperty.call(records, record.id) || !allowed(clone(records[record.id]))) return Promise.resolve(false);
-        records[record.id] = clone(record);
+      update: function(id, change){
+        if(!Object.prototype.hasOwnProperty.call(records, id)) return Promise.resolve(false);
+        var next = change(clone(records[id]));
+        if(!next) return Promise.resolve(false);
+        records[id] = clone(next);
         return Promise.resolve(true);
       },
       getAll: function(){ return Promise.resolve(Object.keys(records).map(function(id){ return clone(records[id]); })); }
@@ -336,13 +410,14 @@
           };
         });
       },
-      /* In one transaction, so the session can't be deleted between checking it and saving over it */
-      replace: function(record, allowed){
+      /* In one transaction, so the session can't be changed or deleted between reading it and saving over it */
+      update: function(id, change){
         return run('readwrite', function(os, done){
-          var req = os.get(record.id);
+          var req = os.get(id);
           req.onsuccess = function(){
-            if(!req.result || !allowed(req.result)){ done(false); return; }
-            os.put(record).onsuccess = function(){ done(true); };
+            var next = req.result && change(req.result);
+            if(!next){ done(false); return; }
+            os.put(next).onsuccess = function(){ done(true); };
           };
         });
       },

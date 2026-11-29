@@ -4,7 +4,7 @@
   "description": "Drives the real pages in headless Chromium. Not part of the site; see README.md here.",
   "scripts": {
     "setup": "npm install && npx playwright install chromium",
-    "test": "node timeout.smoke.js"
+    "test": "node timeout.smoke.js && node move.smoke.js"
   },
   "devDependencies": {
     "playwright": "1.57.0"

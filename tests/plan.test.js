@@ -120,5 +120,30 @@ test('every plan in the generated plan index links to the shared page the way th
 
   assert.ok(index.plans.length > 0);
   for (const entry of index.plans) assert.equal(entry.url, PlanRules.link(entry.id));
-  assert.equal(PlanRules.fromAddress(index, '?plan=tennis-fullbody').title, 'Pro Tennis Gym Workout');
+  assert.equal(PlanRules.fromAddress(index, '?plan=PL-0001').title, 'Pro Tennis Gym Workout');
+});
+
+test('a plan index with no former IDs has nothing to move', () => {
+  assert.deepEqual(PlanRules.moves({ plans: [{ id: 'PL-0001', formerIds: [] }, { id: 'PL-0002' }] }), []);
+  assert.deepEqual(PlanRules.moves({ plans: [] }), []);
+  assert.deepEqual(PlanRules.moves(null), []);
+});
+
+test('a plan’s former ID moves to its current ID', () => {
+  assert.deepEqual(PlanRules.moves({ plans: [{ id: 'PL-0001', formerIds: ['tennis-fullbody'] }] }),
+    [{ from: 'tennis-fullbody', to: 'PL-0001' }]);
+});
+
+test('every former ID of every plan moves to the plan it now belongs to', () => {
+  const index = { plans: [
+    { id: 'PL-0001', formerIds: ['tennis-fullbody', 'tennis-v0'] },
+    { id: 'PL-0002', formerIds: [] },
+    { id: 'PL-0003', formerIds: ['legs-day'] }
+  ] };
+
+  assert.deepEqual(PlanRules.moves(index), [
+    { from: 'tennis-fullbody', to: 'PL-0001' },
+    { from: 'tennis-v0', to: 'PL-0001' },
+    { from: 'legs-day', to: 'PL-0003' }
+  ]);
 });

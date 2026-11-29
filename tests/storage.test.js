@@ -332,7 +332,7 @@ test('a correction the store fails to save is reported, and the previous values 
   const store = WorkoutStorage.memorySessions();
   const original = sessionRecord('a', '2026-11-28T18:05:00.000Z');
   await store.insert(original);
-  const failing = { ...store, replace: () => Promise.reject(new Error('disk full')) };
+  const failing = { ...store, update: () => Promise.reject(new Error('disk full')) };
   const storage = WorkoutStorage.create({ local: memoryLocal(), sessions: failing });
 
   const result = await storage.sessions.correct(sessionRecord('a', '2026-11-28T18:05:00.000Z', { trainingMs: 1 }));
@@ -404,7 +404,7 @@ test('a delete the store fails to save is reported, and the session stays in His
   const store = WorkoutStorage.memorySessions();
   const original = sessionRecord('a', '2026-11-28T18:05:00.000Z');
   await store.insert(original);
-  const failing = { ...store, replace: () => Promise.reject(new Error('disk full')) };
+  const failing = { ...store, update: () => Promise.reject(new Error('disk full')) };
   const storage = WorkoutStorage.create({ local: memoryLocal(), sessions: failing });
 
   assert.equal((await storage.sessions.remove('a', '2026-11-29T09:00:00.000Z')).ok, false);
@@ -603,4 +603,175 @@ test('no plans are listed when storage is blocked', () => {
 
   assert.deepEqual(WorkoutStorage.create({ local }).activeSessionPlanIds(), []);
   assert.deepEqual(WorkoutStorage.create({ local: null }).activeSessionPlanIds(), []);
+});
+
+/* ---------- Moving data saved under a plan's former ID (PlanRules.moves builds the list) ---------- */
+const MOVES = [{ from: 'tennis-fullbody', to: 'PL-0001' }];
+function activeSession(planId, savedAt, fields) {
+  return { savedAt, planId, planTitle: 'Pro Tennis Gym Workout', clock: { state: 'paused', elapsed: 60000, ended: false },
+    steps: [{ id: 'EX-0001', rows: [{ reps: '6', done: true }] }], ...fields };
+}
+
+test('with nothing saved under a former ID, moving changes nothing', async () => {
+  const local = memoryLocal({ 'workout:PL-0001:v1': JSON.stringify(activeSession('PL-0001', NOW)) });
+  const sessions = WorkoutStorage.memorySessions();
+  const other = sessionRecord('b', '2026-11-28T18:05:00.000Z', { planId: 'PL-0001' });
+  await sessions.insert(other);
+  const before = local.keys().map((k) => [k, local.raw(k)]);
+
+  assert.deepEqual(await WorkoutStorage.create({ local, sessions }).movePlans(MOVES), { ok: true });
+  assert.deepEqual(local.keys().map((k) => [k, local.raw(k)]), before);
+  assert.deepEqual(await sessions.getAll(), [other]);
+  assert.deepEqual(await WorkoutStorage.create({ local, sessions }).movePlans([]), { ok: true });
+});
+
+test('an active session under a former ID moves to the current ID, with its plan ID rewritten, and still resumes', async () => {
+  const saved = activeSession('tennis-fullbody', NOW);
+  const local = memoryLocal({ 'workout:tennis-fullbody:v1': JSON.stringify(saved) });
+  const storage = WorkoutStorage.create({ local, sessions: WorkoutStorage.memorySessions() });
+
+  assert.deepEqual(await storage.movePlans(MOVES), { ok: true });
+
+  assert.deepEqual(storage.loadActiveSession('PL-0001'), { ...saved, planId: 'PL-0001' });
+  assert.equal(storage.loadActiveSession('tennis-fullbody'), null);
+  assert.deepEqual(storage.activeSessionPlanIds(), ['PL-0001']);
+});
+
+test('an active session saved before plan IDs were kept moves too, and stays without one', async () => {
+  const saved = activeSession(undefined, NOW);
+  delete saved.planId;
+  const local = memoryLocal({ 'workout:tennis-fullbody:v1': JSON.stringify(saved) });
+  const storage = WorkoutStorage.create({ local });
+
+  assert.deepEqual(await storage.movePlans(MOVES), { ok: true });
+  assert.deepEqual(storage.loadActiveSession('PL-0001'), saved);
+  assert.equal(storage.loadActiveSession('tennis-fullbody'), null);
+});
+
+test('an older save with no saved time loses to one under the current ID', async () => {
+  const undated = activeSession('tennis-fullbody', undefined);
+  delete undated.savedAt;
+  const local = memoryLocal({ 'workout:tennis-fullbody:v1': JSON.stringify(undated),
+    'workout:PL-0001:v1': JSON.stringify(activeSession('PL-0001', NOW)) });
+  const storage = WorkoutStorage.create({ local });
+
+  assert.deepEqual(await storage.movePlans(MOVES), { ok: true });
+  assert.deepEqual(storage.loadActiveSession('PL-0001'), activeSession('PL-0001', NOW));
+  assert.deepEqual(local.keys(), ['workout:PL-0001:v1']);
+});
+
+test('with active sessions under both IDs, the more recently saved one is kept and the other dropped', async () => {
+  const older = activeSession('PL-0001', NOW - 60000);
+  const newer = activeSession('tennis-fullbody', NOW, { rest: 90 });
+  const local = memoryLocal({ 'workout:tennis-fullbody:v1': JSON.stringify(newer), 'workout:PL-0001:v1': JSON.stringify(older) });
+  const storage = WorkoutStorage.create({ local });
+  assert.deepEqual(await storage.movePlans(MOVES), { ok: true });
+  assert.deepEqual(storage.loadActiveSession('PL-0001'), { ...newer, planId: 'PL-0001' });
+  assert.equal(local.raw('workout:tennis-fullbody:v1'), undefined);
+
+  const local2 = memoryLocal({ 'workout:tennis-fullbody:v1': JSON.stringify(activeSession('tennis-fullbody', NOW - 60000)),
+    'workout:PL-0001:v1': JSON.stringify(activeSession('PL-0001', NOW)) });
+  const storage2 = WorkoutStorage.create({ local: local2 });
+  assert.deepEqual(await storage2.movePlans(MOVES), { ok: true });
+  assert.deepEqual(storage2.loadActiveSession('PL-0001'), activeSession('PL-0001', NOW));
+  assert.equal(local2.raw('workout:tennis-fullbody:v1'), undefined);
+});
+
+test('History sessions under a former ID get the current ID, keeping their titles, and others are untouched', async () => {
+  const sessions = WorkoutStorage.memorySessions();
+  const old1 = sessionRecord('a', '2026-11-20T18:05:00.000Z', { planTitle: 'Tennis Gym (old name)' });
+  const old2 = sessionRecord('b', '2026-11-21T18:05:00.000Z');
+  const other = sessionRecord('c', '2026-11-22T18:05:00.000Z', { planId: 'PL-0002', planTitle: 'Legs' });
+  for (const s of [old1, old2, other]) await sessions.insert(s);
+  await sessions.update('d', () => null); /* updating an ID that isn't there changes nothing */
+  const storage = WorkoutStorage.create({ local: memoryLocal(), sessions });
+  await storage.sessions.add(sessionRecord('d', '2026-11-23T18:05:00.000Z'));
+  await storage.sessions.remove('d', '2026-11-24T00:00:00.000Z');
+
+  assert.deepEqual(await storage.movePlans(MOVES), { ok: true });
+
+  const byId = Object.fromEntries((await sessions.getAll()).map((s) => [s.id, s]));
+  assert.deepEqual(byId.a, { ...old1, planId: 'PL-0001' });
+  assert.deepEqual(byId.b, { ...old2, planId: 'PL-0001' });
+  assert.deepEqual(byId.c, other);
+  assert.deepEqual(byId.d, { id: 'd', updatedAt: '2026-11-24T00:00:00.000Z', deletedAt: '2026-11-24T00:00:00.000Z' });
+  assert.deepEqual((await storage.sessions.list()).sessions.map((s) => s.planId), ['PL-0002', 'PL-0001', 'PL-0001']);
+});
+
+test('sessions waiting to be saved get the current ID, and are saved to History under it', async () => {
+  const local = memoryLocal();
+  const store = flakySessions();
+  const waiting = sessionRecord('a', '2026-11-28T18:05:00.000Z');
+  await WorkoutStorage.create({ local, sessions: store }).sessions.save(waiting);
+
+  store.startWorking();
+  const reopened = WorkoutStorage.create({ local, sessions: store });
+  assert.deepEqual(await reopened.movePlans(MOVES), { ok: true });
+  assert.deepEqual(await reopened.sessions.saveUnsaved(), { ok: true, saved: 1, waiting: 0 });
+  assert.deepEqual((await reopened.sessions.list()).sessions, [{ ...waiting, planId: 'PL-0001' }]);
+});
+
+test('moving a second time changes nothing more', async () => {
+  const local = memoryLocal({ 'workout:tennis-fullbody:v1': JSON.stringify(activeSession('tennis-fullbody', NOW)) });
+  const sessions = WorkoutStorage.memorySessions();
+  await sessions.insert(sessionRecord('a', '2026-11-20T18:05:00.000Z'));
+  const storage = WorkoutStorage.create({ local, sessions });
+  await storage.movePlans(MOVES);
+  const once = { local: local.keys().map((k) => [k, local.raw(k)]), sessions: await sessions.getAll() };
+
+  let updates = 0;
+  const counting = { ...sessions, update: (id, change) => { updates++; return sessions.update(id, change); } };
+  assert.deepEqual(await WorkoutStorage.create({ local, sessions: counting }).movePlans(MOVES), { ok: true });
+
+  assert.deepEqual({ local: local.keys().map((k) => [k, local.raw(k)]), sessions: await sessions.getAll() }, once);
+  assert.equal(updates, 0);
+});
+
+test('a move stopped after writing the current ID but before removing the former one is finished by the next run', async () => {
+  const saved = activeSession('tennis-fullbody', NOW);
+  /* What the first run left: the new form written, the old one not yet removed */
+  const local = memoryLocal({ 'workout:tennis-fullbody:v1': JSON.stringify(saved),
+    'workout:PL-0001:v1': JSON.stringify({ ...saved, planId: 'PL-0001' }) });
+  const storage = WorkoutStorage.create({ local });
+
+  assert.deepEqual(await storage.movePlans(MOVES), { ok: true });
+  assert.deepEqual(local.keys(), ['workout:PL-0001:v1']);
+  assert.deepEqual(storage.loadActiveSession('PL-0001'), { ...saved, planId: 'PL-0001' });
+});
+
+test('a move the browser refuses is reported, and the active session stays readable under its former ID', async () => {
+  const saved = activeSession('tennis-fullbody', NOW);
+  const local = memoryLocal({ 'workout:tennis-fullbody:v1': JSON.stringify(saved) });
+  const refusing = { ...local, setItem: () => { throw new Error('QuotaExceededError'); }, get length() { return local.length; } };
+  const storage = WorkoutStorage.create({ local: refusing });
+
+  const result = await storage.movePlans(MOVES);
+  assert.equal(result.ok, false);
+  assert.ok(result.error instanceof Error);
+  assert.deepEqual(storage.loadActiveSession('tennis-fullbody'), saved);
+});
+
+test('a History store that fails is reported, and its sessions stay readable under the former ID', async () => {
+  const sessions = WorkoutStorage.memorySessions();
+  const old = sessionRecord('a', '2026-11-20T18:05:00.000Z');
+  await sessions.insert(old);
+  const failing = { ...sessions, update: () => Promise.reject(new Error('disk full')) };
+  const local = memoryLocal({ 'workout:tennis-fullbody:v1': JSON.stringify(activeSession('tennis-fullbody', NOW)) });
+  const storage = WorkoutStorage.create({ local, sessions: failing });
+
+  const result = await storage.movePlans(MOVES);
+  assert.equal(result.ok, false);
+  assert.ok(result.error instanceof Error);
+  assert.deepEqual(await sessions.getAll(), [old]);
+  assert.ok(storage.loadActiveSession('PL-0001'), 'the active session still moved');
+});
+
+test('with no session store or no browser storage at all, moving still works where it can and nothing throws', async () => {
+  const local = memoryLocal({ 'workout:tennis-fullbody:v1': JSON.stringify(activeSession('tennis-fullbody', NOW)) });
+  const noHistory = WorkoutStorage.create({ local, sessions: null });
+  assert.deepEqual(await noHistory.movePlans(MOVES), { ok: true });
+  assert.ok(noHistory.loadActiveSession('PL-0001'));
+
+  /* Nothing can be read, so there is nothing to move */
+  assert.deepEqual(await WorkoutStorage.create({ local: null, sessions: null }).movePlans(MOVES), { ok: true });
 });

@@ -1,5 +1,6 @@
 {
-  "id": "tennis-fullbody",
+  "id": "PL-0001",
+  "formerIds": ["tennis-fullbody"],
   "title": "Pro Tennis Gym Workout",
   "summary": "Full-body strength, power and rotation. About 60–75 minutes.",
   "legacySaveOrder": ["EX-0001", "EX-0002", "EX-0003", "EX-0004", "EX-0005", "EX-0006", "EX-0007", "EX-0008", "EX-0009", "EX-0010"],

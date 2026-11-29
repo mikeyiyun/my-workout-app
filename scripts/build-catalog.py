@@ -150,6 +150,36 @@ def run_link(ident):
     return "workout.html?plan=" + quote(ident, safe="-_.!~*'()")
 
 
+def check_plan_id(plan, folder, where):
+    ident = plan.get("id")
+    if not (isinstance(ident, str) and re.fullmatch(r"PL-\d{4}", ident)):
+        errors.append(f"{where}: id must look like PL-0001")
+    elif not re.fullmatch(re.escape(ident) + r"-[a-z0-9]+(-[a-z0-9]+)*", folder.name):
+        errors.append(f"{where}: folder must be named {ident}-lowercase-name")
+    former = plan.get("formerIds")
+    if not (isinstance(former, list) and all(text(f) for f in former)):
+        errors.append(f"{where}: formerIds must be a list of the plan's earlier IDs ([] if none)")
+        plan["formerIds"] = []
+
+
+def check_plan_ids(plans):
+    """IDs are never reused: no two plans share one, and no plan takes another's former ID"""
+    owner = {}
+    for plan in plans:
+        if plan["id"] in owner:
+            errors.append(f"plan id {plan['id']} is used by two plans: {owner[plan['id']]} and {plan['file']}")
+        owner.setdefault(plan["id"], plan["file"])
+    listed = {}
+    for plan in plans:
+        for former in plan["formerIds"]:
+            if former in owner:
+                errors.append(f"{plan['file']}: former id {former} is the id of {owner[former]}")
+            listed.setdefault(former, []).append(plan["file"])
+    for former, files in listed.items():
+        if len(files) > 1:
+            errors.append(f"former id {former} is listed more than once, in {', '.join(files)}")
+
+
 def load_plans(known_ids):
     plans = []
     for path in sorted((LIBRARY / "plans").glob("*/plan.json")):
@@ -169,8 +199,10 @@ def load_plans(known_ids):
             if "page" in plan:
                 errors.append(f"{where}: remove 'page'; every plan runs on the shared workout page")
             check_copy(plan, where)
+            check_plan_id(plan, path.parent, where)
             plans.append({
                 "id": plan["id"],
+                "formerIds": plan["formerIds"],
                 "title": plan["title"],
                 "summary": plan["summary"],
                 "url": run_link(plan["id"]),
@@ -179,6 +211,7 @@ def load_plans(known_ids):
             })
         except (ValueError, KeyError, TypeError) as problem:
             errors.append(f"{where}: cannot read plan ({type(problem).__name__}: {problem})")
+    check_plan_ids(plans)
     return plans
 
 

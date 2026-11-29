@@ -129,16 +129,17 @@
       endTimedOut: endTimedOut, endTimedOutSessions: endTimedOutSessions, ageActiveSessions: ageActiveSessions };
   }
 
-  /* Every app page calls this once, after storage.js and session.js have loaded and after its History links and notes.
+  /* Every app page calls this once, after storage.js, session.js and plan.js have loaded and after its History links and notes.
      It applies ?preview=… from the address, shows the links marked data-history-link when the preview is on,
-     ends timed-out workouts, and tries again to save unsaved sessions.
+     moves data saved under plans' former IDs, ends timed-out workouts, and tries again to save unsaved sessions.
      options.timeouts: false on a workout page, which ends its own timed-out workout (it can upgrade older saves). */
   function page(options){
     var persist = null;
     try{
       if(navigator.storage && navigator.storage.persist) persist = function(){ return navigator.storage.persist(); };
     }catch(e){}
-    var preview = create({ storage: WorkoutStorage.browser(), persist: persist,
+    var storage = WorkoutStorage.browser();
+    var preview = create({ storage: storage, persist: persist,
       rules: typeof SessionRules !== 'undefined' ? SessionRules : null });
     preview.applyAddress(location.search);
     /* ?age=… (on this computer only) is applied once: taken out of the address, so reloading doesn't age it again */
@@ -162,8 +163,20 @@
         });
       });
     }
+    /* Data saved under a plan's former ID is moved to its current ID before anything reads it (storage.js movePlans),
+       once the plan index has loaded. planIndex: the index, for pages that use it too; it rejects if it can't load,
+       and then nothing is moved until the next open. plansMoved resolves once the move is over, whatever happened. */
+    preview.planIndex = fetch('library/plans.json', { cache: 'no-cache' }).then(function(r){
+      if(!r.ok) throw new Error('library/plans.json returned ' + r.status);
+      return r.json();
+    });
+    preview.plansMoved = preview.planIndex.then(function(index){
+      return storage.movePlans(PlanRules.moves(index));
+    }).then(function(result){
+      if(!result.ok) console.error('Moving saved data to a plan’s new ID failed; it will be tried again next time', result.error);
+    }, function(){});
     var checkTimeouts = !options || options.timeouts !== false;
-    preview.timeoutsChecked = checkTimeouts ? endTimedOut() : Promise.resolve();
+    preview.timeoutsChecked = preview.plansMoved.then(function(){ return checkTimeouts ? endTimedOut() : null; });
     if(checkTimeouts) document.addEventListener('visibilitychange', function(){ if(document.visibilityState === 'visible') endTimedOut(); });
     /* Sessions left unsaved by a failed save are tried again on every open; problems show in [data-history-problem].
        unsavedRetried resolves once that try is over, so the History list can include what it saved. */

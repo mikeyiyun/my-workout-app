@@ -51,5 +51,15 @@
   /* The address that runs a plan on the shared workout page, relative to the app root */
   function link(id){ return 'workout.html?plan=' + encodeURIComponent(id); }
 
-  return { forDisplay: forDisplay, fromAddress: fromAddress, link: link };
+  /* The move list for data saved under IDs plans used to have: { from: a former ID, to: the plan's ID now },
+     one per former ID in the plan index. Storage (storage.js) applies it. */
+  function moves(index){
+    var list = [];
+    ((index && index.plans) || []).forEach(function(plan){
+      (plan.formerIds || []).forEach(function(former){ list.push({ from: former, to: plan.id }); });
+    });
+    return list;
+  }
+
+  return { forDisplay: forDisplay, fromAddress: fromAddress, link: link, moves: moves };
 });

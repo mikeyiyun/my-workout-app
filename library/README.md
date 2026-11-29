@@ -16,7 +16,7 @@ library/
       clip.mp4                  standard demonstration
       poster.jpg                cover image
   plans/
-    tennis-fullbody/
+    PL-0001-pro-tennis-gym-workout/
       plan.json                 one standard plan
 ```
 
@@ -76,9 +76,9 @@ carries the plan's `url` (the shared page's link) and `file` (where its
 
 The fields of `plan.json`:
 
-- Plan: `id` (never change it, saved workouts use it), `title`, `summary`,
-  `hero`, `blocks`. Optional: `source`, `warmup`, `cooldown`,
-  `legacySaveOrder` (for sessions saved by an older version of the page).
+- Plan: `id`, `formerIds`, `title`, `summary`, `hero`, `blocks`. Optional:
+  `source`, `warmup`, `cooldown`, `legacySaveOrder` (for sessions saved by
+  an older version of the page).
 - Hero (the top of the plan page): `headline` (two lines; the second is
   emphasised), `intro`. Optional: `kicker` (the small label above),
   `duration` (shown with ⏱), `facts` (more chips after the set count).
@@ -91,6 +91,20 @@ The fields of `plan.json`:
 - Block: `title`, `subtitle`, `badge`, `exercises`.
 - Exercise: `id`, `sets` (1–8), `reps`. Optional: `unit` ("rounds" instead of
   "sets"), `note`, `tempo`, `perSide` (`false` hides the "per side" wording).
+
+### Plan IDs
+
+- ID: `PL-` and four digits, in running order, like exercise IDs. It is
+  permanent: every saved workout and History session records it, so changing
+  it would split a plan's History. It says nothing about the plan, so the
+  title and folder can be renamed freely. The folder is `<ID>-<name>`.
+- Never reuse an ID, even for a plan that is retired.
+- `formerIds` lists the IDs the plan used to have (`[]` for a new plan). Keep
+  them: each device moves what it saved under a former ID to the current one
+  the next time it opens the app, and the build check stops a former ID from
+  being given to another plan. PL-0001 was `tennis-fullbody`.
+- The build check fails on an ID not in `PL-0000` form, two plans with one
+  ID, or an ID that is another plan's former ID.
 
 A plan decides order, volume, rest, tempo, its own notes and everything its
 page says about it. Names, videos, posters, cues and instructions always come

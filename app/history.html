@@ -10,7 +10,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="apple-mobile-web-app-title" content="Tennis Gym">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="site.css?v=1">
+<link rel="stylesheet" href="site.css?v=2">
 </head>
 <body>
 <main class="wrap">
@@ -45,9 +45,10 @@
     </section>
   </template>
 </main>
-<script src="storage.js?v=1"></script>
-<script src="session.js?v=1"></script>
-<script src="preview.js?v=1"></script>
+<script src="storage.js?v=2"></script>
+<script src="session.js?v=2"></script>
+<script src="preview.js?v=2"></script>
+<script src="plan.js?v=2"></script>
 <script>var pagePreview = WorkoutPreview.page();</script>
 <script>
 /* The History list (sessions newest first) and one session's details (#session=<id>), read from this device */
@@ -569,10 +570,7 @@
 (function(){
   var storage = WorkoutStorage.browser();
   /* After timed-out workouts are ended, so there's no way back to one */
-  pagePreview.timeoutsChecked.then(function(){ return fetch('library/plans.json', { cache: 'no-cache' }); }).then(function(r){
-    if(!r.ok) throw new Error('library/plans.json returned ' + r.status);
-    return r.json();
-  }).then(function(data){
+  pagePreview.timeoutsChecked.then(function(){ return pagePreview.planIndex; }).then(function(data){
     var resume = document.getElementById('resume');
     data.plans.forEach(function(plan){
       var active = storage.loadActiveSession(plan.id);
