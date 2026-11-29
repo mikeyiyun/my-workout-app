@@ -105,7 +105,8 @@
   }
   function button(cls, txt, onClick){ var b = el('button', cls, txt); b.type = 'button'; b.addEventListener('click', onClick); return b; }
   /* A session's details. editing: show inputs for correcting done sets. notice: a message to show at the top. */
-  function renderDetails(s, library, editing, notice){
+  /* restore: the sets of a correction draft to fill the fields with, when resuming one */
+  function renderDetails(s, library, editing, notice, restore){
     holder.textContent = '';
     var head = holder.appendChild(el('section', 'card session-item'));
     var top = head.appendChild(el('div', 'session-top'));
@@ -121,7 +122,10 @@
     /* Without the library, whether an exercise takes a weight isn't known, so nothing can be corrected */
     if(!editing){
       var actions = head.appendChild(el('div', 'session-actions'));
-      if(hasDone && library) actions.appendChild(button('pill-btn', 'Correct sets', function(){ renderDetails(s, library, true); focusFirstInput(); }));
+      if(hasDone && library){
+        var correctBtn = actions.appendChild(button('pill-btn', 'Correct sets', function(){ renderDetails(s, library, true); focusFirstInput(); }));
+        offerDraft(s, library, head, correctBtn);
+      }
       actions.appendChild(button('pill-btn', 'Delete session', function(){ actions.hidden = true; renderDeleteConfirm(s, head, actions); }));
     }
     if(editing) head.appendChild(el('p', 'muted', 'Correct which sets were done, and their reps and load. Every done set needs its reps, and its weight or band level where the exercise takes one. A set newly marked done also needs its set time. Dates, other times and the training time can’t be changed.'));
@@ -204,10 +208,11 @@
           tr.className = row.check.checked ? '' : 'not-done';
         }
         row.check.addEventListener('change', update);
+        row.update = update;
         update();
       });
     });
-    if(editing) renderEditBar(s, library, rows);
+    if(editing) renderEditBar(s, library, rows, restore);
   }
   /* Delete asks first. Once deleted, the session is gone from History, and the page goes back to the list.
      A failed delete says so and leaves the session as it is. */
@@ -228,12 +233,30 @@
       yes.disabled = keep.disabled = true; yes.textContent = 'Deleting…'; message.textContent = '';
       storage.sessions.remove(s.id, new Date().toISOString()).then(function(result){
         if(mine !== latest) return; /* the person has already moved on */
-        if(result.ok){ listNotice = 'Session deleted.'; backToList(); return; }
+        if(result.ok){ storage.correctionDrafts.clear(s.id); listNotice = 'Session deleted.'; backToList(); return; }
         console.error('Deleting the session failed', result.error);
         yes.disabled = keep.disabled = false; yes.textContent = 'Delete';
         message.textContent = 'The session couldn’t be deleted, so it is still in History. Try Delete again, or Keep it.';
       });
     }
+  }
+  /* A correction left unsaved (the page closed or reloaded, say) is offered back on the session's details.
+     Until it is resumed or discarded, Correct sets is hidden: starting afresh would overwrite the draft. */
+  function offerDraft(s, library, head, correctBtn){
+    var found = storage.correctionDrafts.load(s.id, s.updatedAt, Date.now());
+    if(found.stale){
+      head.appendChild(el('p', 'notice', 'Unsaved corrections to this session were dropped, because the session was changed after they were made.')).setAttribute('role', 'status');
+      return;
+    }
+    if(!found.draft) return;
+    correctBtn.hidden = true;
+    var box = head.appendChild(el('div', 'notice draft-offer'));
+    box.setAttribute('role', 'status');
+    var when = new Date(found.draft.savedAt).toLocaleString(undefined, { weekday: 'short', hour: 'numeric', minute: '2-digit' });
+    box.appendChild(el('p', null, 'You have unsaved corrections from ' + when + '.'));
+    var actions = box.appendChild(el('div', 'edit-actions'));
+    actions.appendChild(button('pill-btn primary', 'Resume', function(){ renderDetails(s, library, true, null, found.draft.sets); focusFirstInput(); }));
+    actions.appendChild(button('pill-btn', 'Discard', function(){ storage.correctionDrafts.clear(s.id); head.removeChild(box); correctBtn.hidden = false; correctBtn.focus(); }));
   }
   /* The first field that shows: a not-done set's fields are hidden until it is ticked, so its checkbox may come first */
   function focusFirstInput(){
@@ -243,7 +266,7 @@
 
   /* Save and Cancel for a correction. Save checks the entries, then asks to confirm before anything is saved.
      Nothing is changed until the save works; a failed save keeps the previous values. */
-  function renderEditBar(s, library, rows){
+  function renderEditBar(s, library, rows, restore){
     var bar = holder.appendChild(el('div', 'edit-bar'));
     var message = bar.appendChild(el('div', 'notice problem'));
     message.setAttribute('role', 'alert');
@@ -257,7 +280,11 @@
     var keepEditing = confirmActions.appendChild(button('pill-btn', 'Keep editing', function(){ confirming(null); save.focus(); }));
     var confirmCancel = confirmActions.appendChild(button('pill-btn', 'Cancel', onCancel));
     var discardActions = bar.appendChild(el('div', 'edit-actions'));
-    discardActions.appendChild(button('pill-btn danger', 'Discard changes', function(){ var go = onDiscard; onDiscard = null; go(); }));
+    discardActions.appendChild(button('pill-btn danger', 'Discard changes', function(){
+      var go = onDiscard; onDiscard = null;
+      storage.correctionDrafts.clear(s.id);
+      go();
+    }));
     var keepEditingInstead = discardActions.appendChild(button('pill-btn', 'Keep editing', function(){ asking(null); }));
     var pending = null; /* the checked correction waiting to be confirmed */
     var onDiscard = null; /* where to go once the person agrees to discard their changes */
@@ -271,12 +298,35 @@
       });
     }
     /* What the fields hold, to tell whether anything was edited */
-    function snapshot(){
-      return JSON.stringify(rows.map(function(row){
-        return [row.check.checked, row.kind && row.kind.value].concat(row.inputs.map(function(it){ return it.input.value; }));
-      }));
+    function entries(){
+      return rows.map(function(row){
+        var values = {};
+        row.inputs.forEach(function(it){ values[it.field] = it.input.value; });
+        return { exercise: row.exercise, set: row.set, done: row.check.checked, kind: row.kind ? row.kind.value : null, values: values };
+      });
     }
+    function snapshot(){ return JSON.stringify(entries()); }
     var initial = snapshot();
+    /* A draft's entries back in the fields, as they were typed */
+    (restore || []).forEach(function(saved){
+      var row = rows.filter(function(r){ return r.exercise === saved.exercise && r.set === saved.set; })[0];
+      if(!row) return;
+      row.check.checked = !!saved.done;
+      if(row.kind && saved.kind){ row.kind.value = saved.kind; row.kind.dispatchEvent(new Event('change')); }
+      row.inputs.forEach(function(it){ if(saved.values && it.field in saved.values) it.input.value = saved.values[it.field]; });
+      row.update();
+    });
+    /* Kept on the device as the person types, so closing or reloading the page loses nothing (iPhone doesn't warn) */
+    function keepDraft(){
+      if(snapshot() === initial) storage.correctionDrafts.clear(s.id);
+      else storage.correctionDrafts.save({ sessionId: s.id, basedOn: s.updatedAt, savedAt: Date.now(), sets: entries() });
+    }
+    rows.forEach(function(row){
+      [row.check, row.kind].concat(row.inputs.map(function(it){ return it.input; })).forEach(function(input){
+        if(!input) return;
+        input.addEventListener('input', keepDraft); input.addEventListener('change', keepDraft);
+      });
+    });
     /* Edits that would be lost. Once Save changes is tapped they are being saved instead (see savesUnderway). */
     function dirty(){ return !saving && (!!pending || snapshot() !== initial); }
     startEditing({
@@ -347,7 +397,7 @@
         if(bad){ bad.focus({ preventScroll: true }); bad.scrollIntoView({ block: 'center' }); } /* clear of the Save bar */
         return;
       }
-      if(!result.changed){ endEditing(); renderDetails(s, library, false, 'Nothing was changed.'); title.focus(); return; }
+      if(!result.changed){ storage.correctionDrafts.clear(s.id); endEditing(); renderDetails(s, library, false, 'Nothing was changed.'); title.focus(); return; }
       showProblems('');
       confirming(result.record);
       confirmSave.focus();
@@ -365,7 +415,7 @@
           }
           return;
         }
-        if(saved.ok){ endEditing(); renderDetails(record, library, false, 'Correction saved.'); title.focus({ preventScroll: true }); window.scrollTo(0, 0); return; }
+        if(saved.ok){ storage.correctionDrafts.clear(s.id); endEditing(); renderDetails(record, library, false, 'Correction saved.'); title.focus({ preventScroll: true }); window.scrollTo(0, 0); return; }
         console.error('Saving the correction failed', saved.error);
         confirmSave.disabled = keepEditing.disabled = confirmCancel.disabled = false; confirmSave.textContent = 'Save changes';
         confirming(null);

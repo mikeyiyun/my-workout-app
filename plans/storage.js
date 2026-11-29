@@ -39,7 +39,53 @@
     }
 
     return { saveActiveSession: saveActiveSession, loadActiveSession: loadActiveSession, previewOn: previewOn, setPreview: setPreview,
-      sessions: sessionsApi(options.sessions, unsavedSessions(local)) };
+      sessions: sessionsApi(options.sessions, unsavedSessions(local)), correctionDrafts: correctionDrafts(local) };
+  }
+
+  /* Corrections not yet saved, as entered, keyed by session ID, in localStorage: kept as the person types,
+     so closing or reloading the page (which iPhone gives no warning of) loses nothing.
+     draft: { sessionId, basedOn: the session's updatedAt when the correction started, savedAt: ms, sets: [...] }.
+     A draft is offered for 7 days, and only for the version of the session it was made from. */
+  var DRAFTS_KEY = 'workout:correction-drafts', DRAFT_DAYS = 7;
+  function correctionDrafts(local){
+    function read(){
+      try{
+        var all = JSON.parse(local.getItem(DRAFTS_KEY));
+        return all && typeof all === 'object' ? all : {};
+      }catch(e){ return {}; }
+    }
+    function write(all){
+      try{
+        if(Object.keys(all).length) local.setItem(DRAFTS_KEY, JSON.stringify(all));
+        else local.removeItem(DRAFTS_KEY);
+        return { ok: true };
+      }catch(e){ return { ok: false, error: e }; }
+    }
+    function expired(draft, now){ return !draft || !(now - draft.savedAt <= DRAFT_DAYS * 24 * 60 * 60 * 1000); }
+    return {
+      /* Keeps the draft in place of any earlier one for its session, and drops drafts that have expired */
+      save: function(draft){
+        var all = read();
+        Object.keys(all).forEach(function(id){ if(expired(all[id], draft.savedAt)) delete all[id]; });
+        all[draft.sessionId] = draft;
+        return write(all);
+      },
+      /* The draft for this version of the session (updatedAt), or null. One that has expired, or was made from
+         another version of the session, is removed; stale: true says it was made from another version. */
+      load: function(sessionId, updatedAt, now){
+        var all = read(), found = all[sessionId];
+        if(!found) return { draft: null, stale: false };
+        var stale = found.basedOn !== updatedAt, gone = expired(found, now);
+        if(!stale && !gone) return { draft: found, stale: false };
+        delete all[sessionId]; write(all);
+        return { draft: null, stale: stale && !gone };
+      },
+      clear: function(sessionId){
+        var all = read();
+        if(!(sessionId in all)) return;
+        delete all[sessionId]; write(all);
+      }
+    };
   }
 
   /* Ended sessions waiting to be saved to History, keyed by session ID, in localStorage: synchronous,

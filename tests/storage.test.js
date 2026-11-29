@@ -474,3 +474,64 @@ test('storage refuses a correction that retimes a done set, adds a set, changes 
   for (const [name, record] of Object.entries(refused)) assert.equal((await storage.sessions.correct(record)).ok, false, name);
   assert.deepEqual((await storage.sessions.get('a')).session, original);
 });
+
+const DAY = 24 * 60 * 60 * 1000;
+function draft(sessionId, fields) {
+  return { sessionId, basedOn: '2026-11-28T18:05:00.000Z', savedAt: NOW,
+    sets: [{ exercise: 0, set: 0, done: true, kind: null, values: { reps: '9', weight: '140' } }], ...fields };
+}
+
+test('a correction draft is kept on the device, read back after a reload, and cleared', () => {
+  const local = memoryLocal();
+  const storage = WorkoutStorage.create({ local });
+
+  assert.deepEqual(storage.correctionDrafts.save(draft('a')), { ok: true });
+  storage.correctionDrafts.save(draft('b'));
+
+  const reloaded = WorkoutStorage.create({ local });
+  assert.deepEqual(reloaded.correctionDrafts.load('a', '2026-11-28T18:05:00.000Z', NOW + DAY), { draft: draft('a'), stale: false });
+  for (const key of local.keys()) assert.match(key, /^workout/);
+
+  reloaded.correctionDrafts.clear('a');
+  assert.deepEqual(reloaded.correctionDrafts.load('a', '2026-11-28T18:05:00.000Z', NOW), { draft: null, stale: false });
+  assert.equal(reloaded.correctionDrafts.load('b', '2026-11-28T18:05:00.000Z', NOW).draft.sessionId, 'b');
+});
+
+test('a correction draft older than 7 days is not offered, and is removed', () => {
+  const storage = WorkoutStorage.create({ local: memoryLocal() });
+  storage.correctionDrafts.save(draft('a'));
+
+  assert.equal(storage.correctionDrafts.load('a', '2026-11-28T18:05:00.000Z', NOW + 7 * DAY).draft.sessionId, 'a');
+  assert.deepEqual(storage.correctionDrafts.load('a', '2026-11-28T18:05:00.000Z', NOW + 7 * DAY + 1), { draft: null, stale: false });
+  assert.deepEqual(storage.correctionDrafts.load('a', '2026-11-28T18:05:00.000Z', NOW), { draft: null, stale: false }); /* gone */
+});
+
+test('a correction draft made from an earlier version of the session is not offered, is removed, and is reported', () => {
+  const storage = WorkoutStorage.create({ local: memoryLocal() });
+  storage.correctionDrafts.save(draft('a'));
+
+  assert.deepEqual(storage.correctionDrafts.load('a', '2026-11-29T09:00:00.000Z', NOW), { draft: null, stale: true });
+  assert.deepEqual(storage.correctionDrafts.load('a', '2026-11-28T18:05:00.000Z', NOW), { draft: null, stale: false });
+});
+
+test('saving a draft also removes other expired drafts', () => {
+  const local = memoryLocal();
+  const storage = WorkoutStorage.create({ local });
+  storage.correctionDrafts.save(draft('old', { savedAt: NOW - 8 * DAY }));
+
+  storage.correctionDrafts.save(draft('a'));
+
+  assert.doesNotMatch(local.raw('workout:correction-drafts'), /"old"/);
+});
+
+test('with no browser storage, drafts report failure and are never offered, and nothing throws', () => {
+  const broken = memoryLocal();
+  broken.setItem = () => { throw new Error('SecurityError'); };
+  broken.getItem = () => { throw new Error('SecurityError'); };
+  for (const local of [broken, null]) {
+    const storage = WorkoutStorage.create({ local });
+    assert.equal(storage.correctionDrafts.save(draft('a')).ok, false);
+    assert.deepEqual(storage.correctionDrafts.load('a', '2026-11-28T18:05:00.000Z', NOW), { draft: null, stale: false });
+    storage.correctionDrafts.clear('a');
+  }
+});
