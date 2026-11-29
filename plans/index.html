@@ -11,16 +11,34 @@
 </head>
 <body>
 <main class="wrap">
-  <h1>Workout Planner</h1>
+  <h1 id="heading">Workout Planner</h1>
+  <p class="notice" id="previewMsg" role="status"></p>
 
   <h2>Workout plans</h2>
   <div id="plans"><p class="muted" role="status">Loading…</p></div>
 
+  <div data-history-link hidden>
+    <h2>History</h2>
+    <a class="card link-card" href="history.html"><h3>Past sessions →</h3><span>Sessions you’ve done, kept on this device</span></a>
+  </div>
+
   <h2>Exercise library</h2>
   <a class="card link-card" href="catalog.html"><h3>Exercise catalog →</h3><span id="total">All exercises, with videos and filters</span></a>
 </main>
+<script src="storage.js"></script>
+<script src="preview.js"></script>
 <script>
 (function(){
+  /* Seven taps on the heading turn the history preview on or off: the home screen app has no address bar */
+  var preview = WorkoutPreview.page();
+  var previewMsg = document.getElementById('previewMsg');
+  document.getElementById('heading').addEventListener('click', function(){
+    var result = preview.tap(Date.now());
+    if(!result) return;
+    preview.showLinks();
+    previewMsg.textContent = result.message;
+  });
+
   function el(tag, cls, txt){ var e = document.createElement(tag); if(cls) e.className = cls; if(txt != null) e.textContent = txt; return e; }
   function getJSON(url){
     return fetch(url, { cache: 'no-cache' }).then(function(r){

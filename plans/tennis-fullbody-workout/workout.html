@@ -205,6 +205,7 @@
   .plan-sets{flex-wrap:wrap}
   footer{color:var(--muted);font-size:.92rem;padding-top:10px}
   .home-link{display:inline-block;text-decoration:none}
+  .history-link{margin-left:18px}
   .ex-notes{margin-top:10px}
   .ex-notes summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center}
   .ex-notes h4{margin:8px 0 2px;font-size:.9rem}
@@ -252,6 +253,7 @@
   <main id="page-plan" data-page="plan">
 
   <a class="back-link home-link" href="../">← All plans and exercises</a>
+  <a class="back-link home-link history-link" href="../history.html" data-history-link hidden>History →</a>
 
   <header class="hero">
     <span class="kicker"><i></i> Joaquin Bianchi · Road to 800 ATP</span>
@@ -285,6 +287,7 @@
   <!-- ================= PAGE 2: WORKOUT ================= -->
   <main id="page-workout" data-page="workout" hidden>
   <button class="back-link" type="button" id="backToPlan">← View plan</button>
+  <a class="back-link home-link history-link" href="../history.html" data-history-link hidden>History →</a>
   <h2 class="page-title" tabindex="-1">Workout</h2>
 
   <div class="dock" id="dock" aria-label="Workout timers">
@@ -406,6 +409,8 @@
 </div>
 
 <script src="../storage.js"></script>
+<script src="../preview.js"></script>
+<script>WorkoutPreview.page();</script>
 <script>
 function startApp(plan){
   /* Plan cards are built by renderPlan; a matching logging card is built for the Workout page.

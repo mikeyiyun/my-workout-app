@@ -16,6 +16,12 @@ h1{font-size:2.8rem;margin:12px 0 6px}
 h2{font-size:1.8rem;margin:30px 0 10px}
 h3{margin:0;font-size:1.15rem;line-height:1.2}
 .muted{color:var(--muted)}
+#heading{touch-action:manipulation} /* quick repeated taps must not zoom the page */
+.notice{margin:8px 0;padding:10px 14px;border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:10px;background:var(--surface);font-weight:600}
+.notice:empty{display:none}
+/* History */
+.empty-state{padding:22px 18px;margin:10px 0}
+.empty-state p{margin:6px 0 0;color:var(--muted)}
 .card{background:var(--surface);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow);overflow:hidden}
 .link-card{display:block;padding:16px 18px;margin:10px 0;text-decoration:none;color:var(--ink)}
 .link-card span{display:block;color:var(--muted);font-weight:500}
