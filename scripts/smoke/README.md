@@ -20,3 +20,7 @@ a tab left open, which controls count as workout actions, and the preview off. I
 
 `move.smoke.js` checks that data saved under the Pro Tennis Gym Workout's former ID (`tennis-fullbody`) moves to
 `PL-0001`: the old address resumes the unfinished workout, History keeps every session, and a second open changes nothing.
+
+`backup.smoke.js` checks Download on History: the file's name and contents (a session and a deleted session, but
+no active session), an empty History, the share sheet where a normal download isn't possible, a cancelled share,
+neither download nor share, and the preview off.

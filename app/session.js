@@ -373,6 +373,6 @@
     };
   }
 
-  return { status: status, newId: newId, timedOut: timedOut, timedOutRecord: timedOutRecord, cleared: cleared, start: start, buildRecord: buildRecord, endedSession: endedSession, upgrade: upgrade,
+  return { status: status, newId: newId, localDate: localDate, timedOut: timedOut, timedOutRecord: timedOutRecord, cleared: cleared, start: start, buildRecord: buildRecord, endedSession: endedSession, upgrade: upgrade,
     setCounts: setCounts, exerciseName: exerciseName, logsLoad: logsLoad, correct: correct, missingEntries: missingEntries, BANDS: BANDS.slice() };
 });

@@ -10,6 +10,7 @@
   /* The plan ID in an active session's key, or null if the key is something else */
   function activeSessionPlanId(key){ var match = /^workout:(.+):v1$/.exec(key || ''); return match ? match[1] : null; }
   var PREVIEW_KEY = 'workout:preview';
+  var LAST_DOWNLOAD_KEY = 'workout:last-backup-download';
 
   /* options.local: localStorage or a stand-in with getItem, setItem and removeItem; null if unavailable.
      options.sessions: the session store. Tests pass an in-memory one; the browser one comes with history. */
@@ -49,6 +50,16 @@
         else local.removeItem(PREVIEW_KEY);
         return { ok: true };
       }
+      catch(e){ return { ok: false, error: e }; }
+    }
+
+    /* When a History backup was last downloaded on this device (an ISO time), or null. Not part of the backup. */
+    function lastDownload(){
+      try{ return local.getItem(LAST_DOWNLOAD_KEY) || null; }
+      catch(e){ return null; }
+    }
+    function setLastDownload(at){
+      try{ local.setItem(LAST_DOWNLOAD_KEY, at); return { ok: true }; }
       catch(e){ return { ok: false, error: e }; }
     }
 
@@ -99,7 +110,7 @@
       return removeSession(id, now).then(function(result){ if(result.ok) drafts.clear(id); return result; });
     };
     return { saveActiveSession: saveActiveSession, loadActiveSession: loadActiveSession, activeSessionPlanIds: activeSessionPlanIds, previewOn: previewOn, setPreview: setPreview,
-      sessions: sessions, correctionDrafts: drafts, movePlans: movePlans };
+      lastDownload: lastDownload, setLastDownload: setLastDownload, sessions: sessions, correctionDrafts: drafts, movePlans: movePlans };
   }
 
   /* A copy of a saved record with another plan ID */
@@ -276,6 +287,13 @@
         });
       });
     }
+    /* Every record in History, deletion markers included, in no order: what a backup holds.
+       Sessions waiting to be saved aren't in History yet, so they are left out. */
+    function exportAll(){
+      return attempt(function(){
+        return store.getAll().then(function(all){ return { ok: true, records: all }; });
+      });
+    }
     /* Saves a corrected session (session.js works out the correction) over the one with its ID.
        Fails if there is no session with that ID, so a correction never adds one. */
     function correct(record){
@@ -348,7 +366,7 @@
         return Promise.resolve(store.open && store.open()).then(function(){ return { ok: true }; });
       });
     }
-    return { add: add, list: list, get: get, correct: correct, remove: remove, save: save, saveUnsaved: saveUnsaved, available: available,
+    return { add: add, list: list, get: get, exportAll: exportAll, correct: correct, remove: remove, save: save, saveUnsaved: saveUnsaved, available: available,
       rewrite: rewrite };
   }
 

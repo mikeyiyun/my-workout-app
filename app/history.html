@@ -10,7 +10,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="apple-mobile-web-app-title" content="Tennis Gym">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="site.css?v=3">
+<link rel="stylesheet" href="site.css?v=4">
 </head>
 <body>
 <main class="wrap">
@@ -45,10 +45,11 @@
     </section>
   </template>
 </main>
-<script src="storage.js?v=3"></script>
-<script src="session.js?v=3"></script>
-<script src="preview.js?v=3"></script>
-<script src="plan.js?v=3"></script>
+<script src="storage.js?v=4"></script>
+<script src="session.js?v=4"></script>
+<script src="backup.js?v=4"></script>
+<script src="preview.js?v=4"></script>
+<script src="plan.js?v=4"></script>
 <script>var pagePreview = WorkoutPreview.page();</script>
 <script>
 /* The History list (sessions newest first) and one session's details (#session=<id>), read from this device */
@@ -434,6 +435,95 @@
     }
   }
 
+  /* Backup: downloads every History record, deletion markers included, as one file (backup.js builds it).
+     Where a normal download isn't possible (the iPhone home screen app, say), the same file is offered to the share sheet,
+     which needs a tap of its own. A download is only handed to the browser, so the page says that much and no more. */
+  function deviceTimeZone(){
+    try{ return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'; }catch(e){ return 'UTC'; }
+  }
+  function canDownload(){
+    try{ return !navigator.standalone && 'download' in document.createElement('a') && !!(window.URL && URL.createObjectURL); }
+    catch(e){ return false; }
+  }
+  function shareable(file){
+    try{ return !!(file && navigator.canShare && navigator.share && navigator.canShare({ files: [file] })); }
+    catch(e){ return false; }
+  }
+  function lastDownloadText(){
+    var at = storage.lastDownload();
+    if(!at || isNaN(new Date(at))) return 'No backup has been downloaded or shared on this device yet.';
+    return 'Last backup downloaded or shared ' + new Date(at).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }) + '.';
+  }
+  function renderBackup(){
+    var card = el('section', 'card session-item backup');
+    card.setAttribute('aria-labelledby', 'backupHeading');
+    card.appendChild(el('h3', null, 'Backup')).id = 'backupHeading';
+    card.appendChild(el('p', null, 'Your history is kept only on this device. Download a backup to protect it, or to move it to another browser.'));
+    var last = card.appendChild(el('p', 'muted', lastDownloadText()));
+    var message = card.appendChild(el('p', 'notice'));
+    message.setAttribute('role', 'status');
+    var actions = card.appendChild(el('div', 'session-actions'));
+    var download = actions.appendChild(button('pill-btn primary', 'Download backup', onDownload));
+    var share = actions.appendChild(button('pill-btn', 'Share backup file', onShare));
+    share.hidden = true;
+    var file = null; /* the prepared backup, for Share */
+    function say(text, problem){ message.textContent = text; message.className = 'notice' + (problem ? ' problem' : ''); message.setAttribute('role', problem ? 'alert' : 'status'); }
+    /* now: ms, read once for the action, so the file's exportedAt and the date shown agree */
+    function done(text, now){
+      storage.setLastDownload(new Date(now).toISOString()); /* only the date shown here; a failure loses no history */
+      last.textContent = lastDownloadText();
+      say(text);
+    }
+    function onDownload(){
+      download.disabled = true; download.textContent = 'Preparing…'; share.hidden = true; say('');
+      storage.sessions.exportAll().then(function(result){
+        download.disabled = false; download.textContent = 'Download backup';
+        if(!result.ok){
+          console.error('Reading History for a backup failed', result.error);
+          say('The backup couldn’t be made, because History couldn’t be read from this device. Nothing was downloaded. Try again.', true);
+          return;
+        }
+        var now = Date.now();
+        var built = WorkoutBackup.build(result.records, now, deviceTimeZone());
+        try{ file = new File([built.text], built.name, { type: 'application/json' }); }catch(e){ file = null; }
+        var canShare = shareable(file);
+        if(canDownload()){
+          var url = URL.createObjectURL(new Blob([built.text], { type: 'application/json' }));
+          var link = document.body.appendChild(el('a'));
+          link.href = url; link.download = built.name; link.hidden = true;
+          link.click();
+          document.body.removeChild(link);
+          setTimeout(function(){ URL.revokeObjectURL(url); }, 60000); /* a slow download still has its file */
+          share.hidden = !canShare;
+          /* The page can't see whether the browser saved it, so it says only what it did */
+          done('Your browser was given ' + built.name + ' to download. Check it arrived, and keep it somewhere other than this device.' + (canShare ? ' If it didn’t arrive, use Share backup file instead.' : ''), now);
+        }else if(canShare){
+          share.hidden = false;
+          say('This browser can’t download the backup here. Tap Share backup file, then choose where to save it, such as Save to Files.');
+          share.focus();
+        }else{
+          say('This browser can’t download or share files, so no backup was saved. Try opening History in another browser on this device.', true);
+        }
+      });
+    }
+    function onShare(){
+      if(!file) return;
+      share.disabled = true;
+      var shared;
+      try{ shared = Promise.resolve(navigator.share({ files: [file], title: file.name })); }
+      catch(e){ shared = Promise.reject(e); }
+      shared.then(function(){
+        share.disabled = false;
+        done('The backup ' + file.name + ' was shared. Keep it somewhere other than this device.', Date.now());
+      }, function(e){
+        share.disabled = false;
+        if(e && e.name === 'AbortError') say('Sharing was cancelled, so no backup was saved.', true);
+        else { console.error('Sharing the backup failed', e); say('The backup couldn’t be shared, so no backup was saved. Try again.', true); }
+      });
+    }
+    return card;
+  }
+
   function setHeader(backHref, backText, heading){
     back.href = backHref; back.textContent = backText;
     title.textContent = heading; document.title = heading + ' — Workout Planner';
@@ -443,7 +533,7 @@
     return storage.sessions.list().then(function(result){
       return function(){
         setHeader('./', '← All plans and exercises', 'History');
-        if(result.ok) renderList(result.sessions);
+        if(result.ok){ renderList(result.sessions); holder.insertBefore(renderBackup(), holder.firstChild); }
         else { console.error('Reading History failed', result.error); show('readError'); }
         if(listNotice){ holder.insertBefore(el('p', 'notice', listNotice), holder.firstChild).setAttribute('role', 'status'); listNotice = null; listNoticeShown = true; }
       };

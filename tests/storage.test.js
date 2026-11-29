@@ -290,8 +290,9 @@ test('every storage name starts with "workout"', async () => {
   storage.saveActiveSession('tennis-fullbody', { savedAt: NOW });
   storage.setPreview(true);
   await storage.sessions.save(sessionRecord('a', '2026-11-28T18:05:00.000Z')); /* fails, so it is stored */
+  storage.setLastDownload('2026-11-28T19:00:00.000Z');
 
-  assert.ok(local.keys().length >= 3);
+  assert.ok(local.keys().length >= 4);
   for (const key of local.keys()) assert.match(key, /^workout/);
 });
 
@@ -774,4 +775,50 @@ test('with no session store or no browser storage at all, moving still works whe
 
   /* Nothing can be read, so there is nothing to move */
   assert.deepEqual(await WorkoutStorage.create({ local: null, sessions: null }).movePlans(MOVES), { ok: true });
+});
+
+test('export all gives every History record, deletion markers included, and nothing waiting to be saved or active', async () => {
+  const local = memoryLocal();
+  const store = WorkoutStorage.memorySessions();
+  const storage = WorkoutStorage.create({ local, sessions: store });
+  const kept = sessionRecord('kept', '2026-11-20T18:05:00.000Z');
+  await storage.sessions.add(kept);
+  await storage.sessions.add(sessionRecord('gone', '2026-11-21T18:05:00.000Z'));
+  await storage.sessions.remove('gone', '2026-11-22T09:00:00.000Z');
+  storage.saveActiveSession('PL-0001', { savedAt: NOW, clock: { state: 'running', elapsed: 1000, ended: false } });
+  /* A session whose save failed waits on the device; it isn't in History yet */
+  await WorkoutStorage.create({ local, sessions: { insert: () => Promise.reject(new Error('disk full')) } })
+    .sessions.save(sessionRecord('waiting', '2026-11-23T18:05:00.000Z'));
+
+  const result = await storage.sessions.exportAll();
+
+  assert.equal(result.ok, true);
+  assert.deepEqual(result.records.sort((a, b) => (a.id < b.id ? -1 : 1)), [
+    { id: 'gone', updatedAt: '2026-11-22T09:00:00.000Z', deletedAt: '2026-11-22T09:00:00.000Z' },
+    kept,
+  ]);
+});
+
+test('export all reports failure when the store fails or is missing, and nothing throws', async () => {
+  const broken = WorkoutStorage.create({ local: memoryLocal(), sessions: { getAll: () => Promise.reject(new Error('cannot read')) } });
+
+  assert.equal((await broken.sessions.exportAll()).ok, false);
+  assert.equal((await WorkoutStorage.create({ local: memoryLocal() }).sessions.exportAll()).ok, false);
+});
+
+test('the time of the last backup download is remembered on the device, and there is none at first', () => {
+  const local = memoryLocal();
+  const storage = WorkoutStorage.create({ local, sessions: WorkoutStorage.memorySessions() });
+  assert.equal(storage.lastDownload(), null);
+
+  assert.deepEqual(storage.setLastDownload('2026-11-28T19:00:00.000Z'), { ok: true });
+
+  assert.equal(WorkoutStorage.create({ local }).lastDownload(), '2026-11-28T19:00:00.000Z');
+});
+
+test('with no browser storage, the last download reads as none and remembering it reports failure', () => {
+  const storage = WorkoutStorage.create({ local: null });
+
+  assert.equal(storage.lastDownload(), null);
+  assert.equal(storage.setLastDownload('2026-11-28T19:00:00.000Z').ok, false);
 });
