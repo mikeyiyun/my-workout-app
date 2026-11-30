@@ -416,3 +416,91 @@ test('the category filters offer the library’s values that an exercise in Hist
     equipment: ['barbell', 'dumbbell', 'cable', 'bench'],
   });
 });
+
+/* The trend: the same totals, period by period */
+const periods = (result) => result.periods.map((p) => [p.start, p.end, p.totals.sessions]);
+
+test('a trend by week shows every week of the range from Monday, the first and last cut to the range, empty weeks as zero', () => {
+  /* November 2026 starts on a Sunday and ends on a Monday */
+  const sessions = [session('nov-30', '2026-11-30'), session('nov-4', '2026-11-04'), session('nov-3', '2026-11-03'),
+    session('nov-1', '2026-11-01'), session('oct-31', '2026-10-31')];
+
+  assert.deepEqual(periods(WorkoutReports.trend(sessions, NOVEMBER, null, null, 'week', NOW, 'UTC')), [
+    ['2026-11-01', '2026-11-01', 1],
+    ['2026-11-02', '2026-11-08', 2],
+    ['2026-11-09', '2026-11-15', 0],
+    ['2026-11-16', '2026-11-22', 0],
+    ['2026-11-23', '2026-11-29', 0],
+    ['2026-11-30', '2026-11-30', 1],
+  ]);
+});
+
+test('a trend by month runs across the end of a year, each month to its last day, February in a leap year too', () => {
+  const span = { ok: true, start: '2027-12-15', end: '2028-03-02' };
+  const sessions = [session('mar-2', '2028-03-02'), session('feb-29', '2028-02-29'), session('dec-31', '2027-12-31'),
+    session('dec-15', '2027-12-15'), session('dec-14', '2027-12-14')];
+
+  assert.deepEqual(periods(WorkoutReports.trend(sessions, span, null, null, 'month', NOW, 'UTC')), [
+    ['2027-12-15', '2027-12-31', 2],
+    ['2028-01-01', '2028-01-31', 0],
+    ['2028-02-01', '2028-02-29', 1],
+    ['2028-03-01', '2028-03-02', 1],
+  ]);
+});
+
+test('a trend by week runs across the end of a year, and a range inside one week is that one period', () => {
+  const sessions = [session('jan-3', '2027-01-03'), session('dec-28', '2026-12-28')];
+
+  assert.deepEqual(periods(WorkoutReports.trend(sessions, { ok: true, start: '2026-12-27', end: '2027-01-04' }, null, null, 'week', NOW, 'UTC')), [
+    ['2026-12-27', '2026-12-27', 0],
+    ['2026-12-28', '2027-01-03', 2],
+    ['2027-01-04', '2027-01-04', 0],
+  ]);
+  assert.deepEqual(periods(WorkoutReports.trend(sessions, { ok: true, start: '2026-12-29', end: '2026-12-30' }, null, null, 'week', NOW, 'UTC')), [
+    ['2026-12-29', '2026-12-30', 0],
+  ]);
+});
+
+test('all time trends from the first matching session to today on the device, and with no sessions has no periods', () => {
+  const ALL = { ok: true, start: null, end: null };
+  const sessions = [session('nov-17', '2026-11-17'), session('nov-10', '2026-11-10')];
+
+  assert.deepEqual(periods(WorkoutReports.trend(sessions, ALL, null, null, 'week', NOW, 'UTC')), [
+    ['2026-11-10', '2026-11-15', 1],
+    ['2026-11-16', '2026-11-22', 1],
+    ['2026-11-23', '2026-11-29', 0],
+  ]);
+  /* In Tokyo it is already Monday 30 November */
+  assert.deepEqual(periods(WorkoutReports.trend(sessions, ALL, null, null, 'month', NOW, 'Asia/Tokyo')), [
+    ['2026-11-10', '2026-11-30', 2],
+  ]);
+  assert.deepEqual(WorkoutReports.trend([], ALL, null, null, 'week', NOW, 'UTC'), { periods: [] });
+  assert.deepEqual(WorkoutReports.trend(sessions, ALL, { plans: ['PL-0002'] }, null, 'week', NOW, 'UTC'), { periods: [] });
+});
+
+test('a trend follows the filters and totals: exercise filters count only matching sets, with time in matching sets', () => {
+  const sessions = [
+    session('dec-2', '2026-12-02', { exercises: [{ id: 'EX-SQ-DB', sets: [[12, lb(40), 30000]] }] }),
+    session('nov-24', '2026-11-24', { trainingMs: 3000000, exercises: [
+      { id: 'EX-SQ-BB', sets: [[5, lb(200), 40000], [5, lb(200), null]] }, /* one set with no recorded time */
+      { id: 'EX-PR-DB', sets: [[8, lb(50), 30000]] },
+    ] }),
+    session('nov-23-rows', '2026-11-23', { exercises: [{ id: 'EX-ROW', sets: [[10, lb(80)]] }] }),
+    session('nov-3', '2026-11-03', { trainingMs: 2400000, exercises: [{ id: 'EX-SQ-DB', sets: [[10, lb(40), 30000], [10, band('Heavy'), 25000]] }] }),
+  ];
+  const span = { ok: true, start: '2026-11-01', end: '2026-12-31' };
+
+  const byMonth = WorkoutReports.trend(sessions, span, { movements: ['squat'] }, LIBRARY, 'month', NOW, 'UTC').periods;
+
+  assert.deepEqual(byMonth.map((p) => [p.start, p.end]), [['2026-11-01', '2026-11-30'], ['2026-12-01', '2026-12-31']]);
+  assert.deepEqual(byMonth[0].totals, {
+    sessions: 2, completed: 2, partial: 0, sets: 4, reps: 30, volumeLb: 2400,
+    leftOutOfVolume: { band: 1, unweighted: 0 }, matchingSetsMs: 95000, setsWithoutTime: 1,
+  });
+  assert.deepEqual([byMonth[1].totals.sessions, byMonth[1].totals.sets, byMonth[1].totals.matchingSetsMs], [1, 1, 30000]);
+
+  /* With no exercise filter, a period's time is its sessions' training time */
+  const byWeek = WorkoutReports.trend(sessions, NOVEMBER, { plans: [] }, LIBRARY, 'week', NOW, 'UTC').periods;
+  assert.deepEqual(byWeek.map((p) => [p.totals.sessions, p.totals.sets, p.totals.trainingMs]),
+    [[0, 0, 0], [1, 2, 2400000], [0, 0, 0], [0, 0, 0], [2, 4, 3000000], [0, 0, 0]]);
+});

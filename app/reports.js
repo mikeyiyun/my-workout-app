@@ -118,6 +118,37 @@
     return { sessions: matching, totals: totals(matching, filters, library), byExercise: exerciseLevel };
   }
 
+  /* The first day of the week (from Monday) or month holding a day */
+  function periodStart(day, unit){
+    var d = new Date(day);
+    if(unit === 'month') return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1);
+    return day - ((d.getUTCDay() + 6) % 7) * DAY;
+  }
+  function nextPeriod(day, unit){
+    var d = new Date(day);
+    return unit === 'month' ? Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1) : day + 7 * DAY;
+  }
+
+  /* How the matching sessions' totals change, week by week or month by month, with the same matching rules as report().
+     unit: 'week' (from Monday) or 'month'. Arguments as report(), then now (ms) and the device's timeZone.
+     -> { periods: [{ start, end, totals }] }: every period in the range, oldest first, empty ones included, the first and
+     last cut to the range. All time runs from the first matching session to today, so it has no periods without one. */
+  function trend(sessions, span, filters, library, unit, now, timeZone){
+    var matching = report(sessions, span, filters, library).sessions, first = span.start, last = span.end;
+    if(first == null){
+      if(!matching.length) return { periods: [] };
+      first = last = SessionRules.localDate(now, timeZone);
+      matching.forEach(function(s){ if(s.localDate < first) first = s.localDate; if(s.localDate > last) last = s.localDate; });
+    }
+    var periods = [], end = toDay(last);
+    for(var from = periodStart(toDay(first), unit); from <= end; from = nextPeriod(from, unit)){
+      var p = { start: toText(Math.max(from, toDay(first))), end: toText(Math.min(nextPeriod(from, unit) - DAY, end)) };
+      p.totals = totals(matching.filter(function(s){ return inRange(s, p); }), filters, library);
+      periods.push(p);
+    }
+    return { periods: periods };
+  }
+
   /* The plans the plan filter offers: each plan in History once, whatever the range, sorted by name.
      sessions: newest first. index: the plan index (library/plans.json), or null if it couldn't load.
      A plan is named by its current title in the index, or, once retired from it, by the title its newest session saved.
@@ -172,5 +203,5 @@
     return offered;
   }
 
-  return { range: range, report: report, planChoices: planChoices, exerciseChoices: exerciseChoices, categoryChoices: categoryChoices };
+  return { range: range, report: report, trend: trend, planChoices: planChoices, exerciseChoices: exerciseChoices, categoryChoices: categoryChoices };
 });

@@ -10,7 +10,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="apple-mobile-web-app-title" content="Tennis Gym">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="site.css?v=10">
+<link rel="stylesheet" href="site.css?v=11">
 </head>
 <body>
 <main class="wrap">
@@ -49,12 +49,12 @@
     </section>
   </template>
 </main>
-<script src="storage.js?v=10"></script>
-<script src="session.js?v=10"></script>
-<script src="backup.js?v=10"></script>
-<script src="reports.js?v=10"></script>
-<script src="preview.js?v=10"></script>
-<script src="plan.js?v=10"></script>
+<script src="storage.js?v=11"></script>
+<script src="session.js?v=11"></script>
+<script src="backup.js?v=11"></script>
+<script src="reports.js?v=11"></script>
+<script src="preview.js?v=11"></script>
+<script src="plan.js?v=11"></script>
 <script>var pagePreview = WorkoutPreview.page();</script>
 <script>
 /* The History list (sessions newest first) and one session's details (#session=<id>), read from this device */
@@ -120,6 +120,8 @@
   var reportChoice = { kind: 'month' };
   /* Plan IDs, exercise IDs and library attribute values; an empty list means that filter isn't in use */
   var reportFilters = { plans: [], exercises: [], movements: [], bodyParts: [], equipment: [] };
+  /* The trend's measure (an id from trendMeasures) and period ('week' or 'month'), which stay while the page is open, as the range does */
+  var trendChoice = { measure: 'sessions', unit: 'week' };
   var RANGES = [['week', 'This week'], ['month', 'This month'], ['year', 'This year'], ['all', 'All time'], ['custom', 'Custom dates']];
   function plainDate(text, withYear){
     return new Date(text + 'T12:00:00Z').toLocaleDateString(undefined, { timeZone: 'UTC', day: 'numeric', month: 'short', year: withYear ? 'numeric' : undefined });
@@ -135,6 +137,63 @@
     return h ? h + ' h ' + (m < 10 ? '0' : '') + m + ' min' : m + ' min';
   }
   function number(n){ return (Math.round(n * 10) / 10).toLocaleString(); }
+  /* Time in matching sets is often short, so it shows seconds under a minute; Training time keeps minutes */
+  function setsTime(ms){ return ms < 60000 ? Math.floor(ms / 1000) + ' s' : totalTime(ms); }
+  /* A trend period: a whole month by its name, otherwise its first and last dates */
+  function periodText(p, unit, withYear){
+    var after = new Date(Date.parse(p.end + 'T12:00:00Z') + 86400000).getUTCDate();
+    if(unit === 'month' && p.start.slice(8) === '01' && after === 1)
+      return new Date(p.start + 'T12:00:00Z').toLocaleDateString(undefined, { timeZone: 'UTC', month: 'short', year: withYear ? 'numeric' : undefined });
+    if(p.start === p.end) return plainDate(p.start, withYear);
+    return plainDate(p.start, withYear && p.start.slice(0, 4) !== p.end.slice(0, 4)) + ' – ' + plainDate(p.end, withYear);
+  }
+  /* The measures the trend offers: each one's id, name, value in a period's totals, and that value as text.
+     byExercise: whether time is Time in matching sets, as the totals show it. */
+  function trendMeasures(byExercise){
+    function count(id, name){ return { id: id, name: name, value: function(t){ return t[id]; }, text: number }; }
+    return [count('sessions', 'Sessions'), count('sets', 'Sets done'), count('reps', 'Reps'), count('volumeLb', 'Volume (lb)'),
+      byExercise ? { id: 'time', name: 'Time in matching sets', value: function(t){ return t.matchingSetsMs; }, text: setsTime }
+        : { id: 'time', name: 'Training time', value: function(t){ return t.trainingMs; }, text: totalTime }];
+  }
+  /* The trend: a bar for each period, as rows of a table, so every value is also there as text and the length of a bar,
+     not its colour, shows the size. -> the two selects, by their key in trendChoice. */
+  function renderTrend(card, periods, byExercise, onChange){
+    var fields = card.appendChild(el('div', 'filters report-range')), selects = {};
+    function select(text, options, key){
+      var s = el('select');
+      options.forEach(function(o){ s.appendChild(el('option', null, o[1])).value = o[0]; });
+      s.value = trendChoice[key];
+      s.addEventListener('change', function(){ trendChoice[key] = s.value; onChange(key); });
+      fields.appendChild(el('label', null, text)).appendChild(s);
+      selects[key] = s;
+    }
+    var measures = trendMeasures(byExercise);
+    select('Measure', measures.map(function(m){ return [m.id, m.name]; }), 'measure');
+    select('Period', [['week', 'Week (Monday to Sunday)'], ['month', 'Month']], 'unit');
+    var measure = measures.filter(function(m){ return m.id === trendChoice.measure; })[0];
+    var max = 0;
+    periods.forEach(function(p){ max = Math.max(max, measure.value(p.totals)); });
+    var withYear = periods[0].start.slice(0, 4) !== periods[periods.length - 1].end.slice(0, 4);
+    var table = card.appendChild(el('table', 'trend-table'));
+    table.appendChild(el('caption', 'visually-hidden', measure.name + ' by ' + trendChoice.unit));
+    var head = table.appendChild(el('thead')).appendChild(el('tr'));
+    head.appendChild(el('th', null, trendChoice.unit === 'week' ? 'Week' : 'Month')).scope = 'col';
+    head.appendChild(el('th', null, measure.name)).scope = 'col';
+    var body = table.appendChild(el('tbody'));
+    periods.forEach(function(p){
+      var n = measure.value(p.totals), row = body.appendChild(el('tr'));
+      row.appendChild(el('th', null, periodText(p, trendChoice.unit, withYear))).scope = 'row';
+      var cell = row.appendChild(el('td')).appendChild(el('div', 'trend-cell'));
+      var track = cell.appendChild(el('span', 'trend-track'));
+      track.setAttribute('aria-hidden', 'true');
+      var bar = track.appendChild(el('span', n ? 'trend-bar' : 'trend-bar empty'));
+      bar.style.width = (max ? n / max * 100 : 0) + '%';
+      cell.appendChild(el('span', 'trend-value', measure.text(n)));
+    });
+    if(measure.id === 'time' && byExercise && periods.some(function(p){ return p.totals.setsWithoutTime; }))
+      card.appendChild(el('p', 'muted', 'Time in sets is incomplete: some sets have no recorded time.'));
+    return selects;
+  }
   function volumeNote(left){
     var parts = [];
     if(left.band) parts.push(plural(left.band, 'band set'));
@@ -267,7 +326,7 @@
       var active = activeFilters();
       if(active.length) renderActiveFilters(active, focusAt);
       else if(focusAt != null) firstFilter().focus();
-      var span = WorkoutReports.range(reportChoice, Date.now(), deviceTimeZone()); /* read on each draw, so a page left open past midnight moves on */
+      var now = Date.now(), span = WorkoutReports.range(reportChoice, now, deviceTimeZone()); /* read on each draw, so a page left open past midnight moves on */
       if(!span.ok){ results.appendChild(el('p', 'notice problem', span.reason + ' No report is shown until then.')).setAttribute('role', 'alert'); return; }
       var report = WorkoutReports.report(sessions, span, reportFilters, library), t = report.totals;
       var summary = results.appendChild(el('section', 'card session-item'));
@@ -284,11 +343,25 @@
       total('Sets done', number(t.sets));
       total('Reps', number(t.reps));
       total('Volume', number(t.volumeLb) + ' lb', volumeNote(t.leftOutOfVolume));
-      if(report.byExercise) total('Time in matching sets', t.matchingSetsMs < 60000 ? Math.floor(t.matchingSetsMs / 1000) + ' s' : totalTime(t.matchingSetsMs),
+      if(report.byExercise) total('Time in matching sets', setsTime(t.matchingSetsMs),
         t.setsWithoutTime ? 'Time in sets is incomplete: ' + plural(t.setsWithoutTime, 'set') + ' with no recorded time.' : null);
       else total('Training time', totalTime(t.trainingMs));
       summary.appendChild(el('p', 'muted', (report.byExercise ? 'Sets, reps, volume and time count only exercises that match every exercise filter. ' : '')
         + 'Partial sessions count too, timed-out ones included.'));
+      /* With no matching session every period would be zero, so the trend waits until there is one */
+      if(report.sessions.length){
+        var trendCard = results.appendChild(el('section', 'card session-item'));
+        trendCard.setAttribute('aria-labelledby', 'trendHeading');
+        trendCard.appendChild(el('h3', null, 'Trend')).id = 'trendHeading';
+        /* changed: the select just changed, which is drawn afresh, so focus goes back to it */
+        var drawTrend = function(changed){
+          while(trendCard.childNodes.length > 1) trendCard.removeChild(trendCard.lastChild);
+          var selects = renderTrend(trendCard, WorkoutReports.trend(sessions, span, reportFilters, library, trendChoice.unit,
+            now, deviceTimeZone()).periods, report.byExercise, drawTrend);
+          if(changed) selects[changed].focus();
+        };
+        drawTrend();
+      }
       results.appendChild(el('h2', null, active.length ? 'Matching sessions' : 'Sessions in this range'));
       if(report.sessions.length) results.appendChild(sessionList(report.sessions));
       else{

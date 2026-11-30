@@ -39,4 +39,6 @@ through a session's details and back.
 The exercise, movement, body part and equipment filters offer what History holds, must all match the same exercise,
 and count only its sets, with Time in matching sets and its note when a set has no recorded time; without the library
 they say why they aren't available, while the range and plan filter still work.
+The trend shows every week or month of the range with empty ones as zero, for the measure chosen, keeps focus on the
+choice just changed, follows the filters (Time in matching sets), and stays through a session's details and back.
 It checks there is no sideways scroll at phone widths in light and dark; with `SHOTS=<folder>` it also saves screenshots.

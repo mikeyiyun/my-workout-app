@@ -277,6 +277,49 @@ async function main() {
     await context.close();
   });
 
+  /* The trend's rows as [period, value] */
+  const trendRows = (page) => page.locator('.trend-table tbody tr').evaluateAll((rows) =>
+    rows.map((r) => [r.querySelector('th').innerText, r.querySelector('.trend-value').innerText]));
+
+  await check('the trend shows every week of the range, empty ones as zero, for the chosen measure, by week or month', async () => {
+    const { context, page } = await device({ extra: [MIXED] });
+    await reports(page);
+    assert.equal(await page.getByLabel('Measure').inputValue(), 'sessions');
+    assert.equal(await page.getByLabel('Period').inputValue(), 'week');
+    assert.deepEqual(await trendRows(page), [
+      ['Nov 1', '0'], ['Nov 2 – Nov 8', '1'], ['Nov 9 – Nov 15', '0'], ['Nov 16 – Nov 22', '0'], ['Nov 23 – Nov 29', '3'], ['Nov 30', '0'],
+    ]);
+    assert.equal(await page.locator('.trend-table caption').innerText(), 'Sessions by week');
+    assert.equal(await page.locator('.trend-track[aria-hidden="true"]').count(), 6, 'the bars are hidden from screen readers, which read the values');
+
+    await page.getByLabel('Measure').selectOption('volumeLb');
+    assert.equal(await page.evaluate(() => document.activeElement.closest('label').firstChild.textContent), 'Measure', 'focus stays on the measure');
+    /* nov-2 500 lb; sun 2430 + mixed's squats 2000 and press 800 */
+    assert.deepEqual((await trendRows(page)).map((r) => r[1]), ['0', '500', '0', '0', '5,230', '0']);
+
+    /* All time runs from the first session (31 October) to today, the months cut to it */
+    await page.getByLabel('Show').selectOption('all');
+    await page.getByLabel('Period').selectOption('month');
+    assert.equal(await page.evaluate(() => document.activeElement.closest('label').firstChild.textContent), 'Period', 'focus stays on Period');
+    assert.deepEqual(await trendRows(page), [['Oct 31', '600'], ['Nov 1 – Nov 29', '5,730']]);
+    await page.getByLabel('Measure').selectOption('time');
+    assert.deepEqual(await trendRows(page), [['Oct 31', '1 h 06 min'], ['Nov 1 – Nov 29', '2 h 55 min']]);
+
+    /* With an exercise filter, time is Time in matching sets, and the trend follows the filter: only mixed's press */
+    await openFilter(page, 'Body part');
+    await box(page, 'Chest').check();
+    assert.deepEqual(await trendRows(page), [['Nov 27 – Nov 29', '1 min']]);
+    assert.equal(await page.locator('.trend-table thead th').nth(1).innerText(), 'TIME IN MATCHING SETS');
+
+    /* The measure and periods stay through a session's details and back */
+    await page.locator('.session-list a').first().click();
+    await page.getByRole('link', { name: '← History' }).click();
+    await page.locator('.trend-table').waitFor();
+    assert.equal(await page.getByLabel('Period').inputValue(), 'month');
+    assert.equal(await page.getByLabel('Measure').inputValue(), 'time');
+    await context.close();
+  });
+
   await check('with the preview off, there is no switch and no Reports', async () => {
     const { context, page } = await device({ preview: null });
     await page.getByRole('heading', { name: 'History is turned off' }).waitFor();
@@ -298,6 +341,19 @@ async function main() {
       for (const width of [320, 340, 365, 375, 414]) {
         await page.setViewportSize({ width, height: 800 });
         assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `sideways scroll at ${width}px`);
+      }
+      /* The trend's longest labels: weeks across a year end, with times in hours */
+      await page.getByLabel('Show').selectOption('custom');
+      await page.getByLabel('From').fill('2026-09-01');
+      await page.getByLabel('To (included)').fill('2027-01-10');
+      await page.getByLabel('Measure').selectOption('time');
+      await page.getByLabel('Period').selectOption('week');
+      await page.getByText('Dec 28, 2026 – Jan 3, 2027').waitFor();
+      for (const width of [320, 375]) {
+        await page.setViewportSize({ width, height: 800 });
+        assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `trend: sideways scroll at ${width}px`);
+        const smallest = await page.locator('.trend-bar:not(.empty)').evaluateAll((bars) => Math.min(...bars.map((b) => b.parentElement.clientWidth)));
+        assert.ok(smallest >= 40, `trend: bars squeezed to ${smallest}px at ${width}px`);
       }
       await page.setViewportSize({ width: 375, height: 800 });
       if (process.env.SHOTS) await page.screenshot({ path: path.join(process.env.SHOTS, `reports-${colorScheme}.png`), fullPage: true });
