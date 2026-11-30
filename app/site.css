@@ -114,6 +114,8 @@ h4{margin:8px 0 2px;font-size:.9rem}
 .filter-options{display:flex;flex-direction:column;margin:0 0 8px;padding:0;border:0}
 .filter-options .done-check{white-space:normal;line-height:1.3}
 .filter-options .done-check input{flex:0 0 auto}
+.filter-hint{margin:10px 0 0;padding-top:10px;border-top:1px solid var(--line);font-size:.9rem}
+.filter-hint + .report-filter{border-top:0}
 .visually-hidden{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
 .active-filters{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin:12px 0}
 .active-filters p{margin:0;font-weight:600}

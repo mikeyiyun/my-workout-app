@@ -114,6 +114,7 @@ test('an empty range adds up to nothing', () => {
   assert.deepEqual(WorkoutReports.report([session('a', '2026-10-10')], NOVEMBER), {
     sessions: [],
     totals: { sessions: 0, completed: 0, partial: 0, sets: 0, reps: 0, volumeLb: 0, leftOutOfVolume: { band: 0, unweighted: 0 }, trainingMs: 0 },
+    byExercise: false,
   });
 });
 
@@ -270,4 +271,148 @@ test('the plan filter offers each plan in History once, by its current title, or
   ]);
   /* Without the plan index (offline, say), the saved titles name every plan */
   assert.deepEqual(WorkoutReports.planChoices(sessions, null).map((p) => p.title), ['Arms, renamed', 'Legs', 'Pro Tennis Gym Workout']);
+});
+
+/* Exercise-level filters: { exercises, movements, bodyParts, equipment }, matched against the library passed in */
+const LIBRARY = { exercises: [
+  { id: 'EX-SQ-BB', name: 'Barbell Squat', movement: 'squat', body_primary: ['legs', 'glutes'], body_secondary: ['core'], equipment: ['barbell'] },
+  { id: 'EX-SQ-DB', name: 'Goblet Squat', movement: 'squat', body_primary: ['legs'], body_secondary: [], equipment: ['dumbbell'] },
+  { id: 'EX-LU-DB', name: 'Dumbbell Lunge', movement: 'lunge', body_primary: ['legs', 'glutes'], body_secondary: [], equipment: ['dumbbell', 'bench'] },
+  { id: 'EX-PR-DB', name: 'Dumbbell Press', movement: 'push', body_primary: ['chest'], body_secondary: ['arms', 'legs'], equipment: ['dumbbell', 'bench'] },
+  { id: 'EX-ROW', name: 'Cable Row', movement: 'pull', body_primary: ['back'], body_secondary: [], equipment: ['cable'] },
+] };
+
+test('a movement filter keeps sessions with a done set from a matching exercise, and counts only that exercise’s sets', () => {
+  const sessions = [
+    session('mixed', '2026-11-20', { trainingMs: 3600000, exercises: [
+      { id: 'EX-SQ-BB', sets: [[5, lb(200), 40000], [5, lb(200), 45000]], notDone: 1 }, /* 2 sets, 10 reps, 2000 lb, 85 s */
+      { id: 'EX-PR-DB', sets: [[8, lb(50), 30000]] },
+    ] }),
+    session('squat-not-done', '2026-11-18', { exercises: [{ id: 'EX-SQ-DB', notDone: 3 }, { id: 'EX-ROW', sets: [[10, lb(80)]] }] }),
+    session('rows', '2026-11-10', { exercises: [{ id: 'EX-ROW', sets: [[10, lb(80)]] }] }),
+  ];
+
+  const result = WorkoutReports.report(sessions, NOVEMBER, { movements: ['squat'] }, LIBRARY);
+
+  assert.deepEqual(ids(result), ['mixed']);
+  assert.deepEqual(result.totals, {
+    sessions: 1, completed: 1, partial: 0, sets: 2, reps: 10, volumeLb: 2000,
+    leftOutOfVolume: { band: 0, unweighted: 0 }, matchingSetsMs: 85000, setsWithoutTime: 0,
+  });
+  assert.equal(result.byExercise, true);
+});
+
+test('different filters must all match the same exercise: (squat or lunge) and dumbbell skips a barbell squat beside a dumbbell press', () => {
+  const sessions = [
+    session('bb-squat-db-press', '2026-11-20', { exercises: [{ id: 'EX-SQ-BB', sets: [[5, lb(200)]] }, { id: 'EX-PR-DB', sets: [[8, lb(50)]] }] }),
+    session('db-lunge', '2026-11-19', { exercises: [{ id: 'EX-LU-DB', sets: [[10, lb(30)]] }, { id: 'EX-SQ-BB', sets: [[5, lb(200)]] }] }),
+    session('db-squat', '2026-11-18', { exercises: [{ id: 'EX-SQ-DB', sets: [[12, lb(40)]] }] }),
+  ];
+
+  const result = WorkoutReports.report(sessions, NOVEMBER, { movements: ['squat', 'lunge'], equipment: ['dumbbell'] }, LIBRARY);
+
+  assert.deepEqual(ids(result), ['db-lunge', 'db-squat']);
+  assert.deepEqual([result.totals.sets, result.totals.reps, result.totals.volumeLb], [2, 22, 300 + 480]);
+});
+
+test('body part matches any of an exercise’s primary body parts, never its secondary ones', () => {
+  const sessions = [
+    session('lunge', '2026-11-20', { exercises: [{ id: 'EX-LU-DB', sets: [[10, lb(30)]] }] }), /* primary legs, glutes */
+    session('press', '2026-11-19', { exercises: [{ id: 'EX-PR-DB', sets: [[8, lb(50)]] }] }), /* legs only secondary */
+    session('row', '2026-11-18', { exercises: [{ id: 'EX-ROW', sets: [[10, lb(80)]] }] }),
+  ];
+
+  assert.deepEqual(ids(WorkoutReports.report(sessions, NOVEMBER, { bodyParts: ['glutes'] }, LIBRARY)), ['lunge']);
+  assert.deepEqual(ids(WorkoutReports.report(sessions, NOVEMBER, { bodyParts: ['legs'] }, LIBRARY)), ['lunge']);
+  assert.deepEqual(ids(WorkoutReports.report(sessions, NOVEMBER, { bodyParts: ['legs', 'back'] }, LIBRARY)), ['lunge', 'row']);
+});
+
+test('equipment matches an exercise listing several pieces when any one of them is chosen', () => {
+  const sessions = [
+    session('lunge', '2026-11-20', { exercises: [{ id: 'EX-LU-DB', sets: [[10, lb(30)]] }] }), /* dumbbell, bench */
+    session('row', '2026-11-18', { exercises: [{ id: 'EX-ROW', sets: [[10, lb(80)]] }] }), /* cable */
+  ];
+
+  assert.deepEqual(ids(WorkoutReports.report(sessions, NOVEMBER, { equipment: ['bench'] }, LIBRARY)), ['lunge']);
+  assert.deepEqual(ids(WorkoutReports.report(sessions, NOVEMBER, { equipment: ['barbell', 'cable'] }, LIBRARY)), ['row']);
+});
+
+test('the exercise filter matches by exercise, any of several, and combines with the plan and category filters', () => {
+  const sessions = [
+    legs('legs-squat', '2026-11-21', { exercises: [{ id: 'EX-SQ-BB', sets: [[5, lb(200)]] }] }),
+    session('squat', '2026-11-20', { exercises: [{ id: 'EX-SQ-BB', sets: [[5, lb(200)]] }, { id: 'EX-ROW', sets: [[10, lb(80)]] }] }),
+    session('row', '2026-11-18', { exercises: [{ id: 'EX-ROW', sets: [[10, lb(80)]] }] }),
+    session('press', '2026-11-17', { exercises: [{ id: 'EX-PR-DB', sets: [[8, lb(50)]] }] }),
+  ];
+
+  const squat = WorkoutReports.report(sessions, NOVEMBER, { exercises: ['EX-SQ-BB'] }, LIBRARY);
+  assert.deepEqual(ids(squat), ['legs-squat', 'squat']);
+  assert.deepEqual([squat.totals.sets, squat.totals.volumeLb], [2, 2000]);
+  assert.deepEqual(ids(WorkoutReports.report(sessions, NOVEMBER, { exercises: ['EX-SQ-BB', 'EX-PR-DB'] }, LIBRARY)), ['legs-squat', 'squat', 'press']);
+  assert.deepEqual(ids(WorkoutReports.report(sessions, NOVEMBER, { plans: ['PL-0001'], exercises: ['EX-SQ-BB'] }, LIBRARY)), ['squat']);
+  assert.deepEqual(ids(WorkoutReports.report(sessions, NOVEMBER, { exercises: ['EX-SQ-BB', 'EX-ROW'], movements: ['pull'] }, LIBRARY)), ['squat', 'row']);
+});
+
+test('categories come from the current library, so a corrected movement applies to old sessions; an exercise it lacks matches none', () => {
+  const sessions = [
+    session('old', '2025-03-01', { exercises: [{ id: 'EX-ROW', sets: [[10, lb(80)]] }] }),
+    session('gone', '2025-03-02', { exercises: [{ id: 'EX-GONE', sets: [[10, lb(80)]] }] }),
+  ];
+  const corrected = { exercises: [{ ...LIBRARY.exercises[4], movement: 'hinge' }] };
+  const ALL = { ok: true, start: null, end: null };
+
+  assert.deepEqual(ids(WorkoutReports.report(sessions, ALL, { movements: ['hinge'] }, corrected)), ['old']);
+  assert.deepEqual(ids(WorkoutReports.report(sessions, ALL, { movements: ['pull'] }, corrected)), []);
+  assert.deepEqual(ids(WorkoutReports.report(sessions, ALL, { exercises: ['EX-GONE'] }, corrected)), ['gone']);
+});
+
+test('time in matching sets adds their recorded durations, and counts the sets with no recorded duration', () => {
+  const s = session('a', '2026-11-20', { trainingMs: 3600000, exercises: [
+    { id: 'EX-SQ-BB', sets: [[5, lb(200), 40000], [5, lb(200), null], [5, lb(200), 50000]] },
+    { id: 'EX-ROW', sets: [[10, lb(80), 99000]] },
+  ] });
+
+  const { totals } = WorkoutReports.report([s], NOVEMBER, { movements: ['squat'] }, LIBRARY);
+
+  assert.deepEqual([totals.matchingSetsMs, totals.setsWithoutTime, totals.trainingMs], [90000, 1, undefined]);
+});
+
+test('with no exercise-level filter chosen (empty lists), the report is by session, with training time', () => {
+  const s = session('a', '2026-11-20', { trainingMs: 3600000, exercises: [{ id: 'EX-ROW', sets: [[10, lb(80)]] }] });
+
+  const result = WorkoutReports.report([s], NOVEMBER, { plans: [], exercises: [], movements: [], bodyParts: [], equipment: [] }, LIBRARY);
+
+  assert.equal(result.byExercise, false);
+  assert.equal(result.totals.trainingMs, 3600000);
+});
+
+test('the exercise filter offers each exercise in History once, by its library name, or its saved name if the library lacks it', () => {
+  const sessions = [
+    session('new', '2026-11-20', { exercises: [{ id: 'EX-ROW', sets: [[10, lb(80)]] }, { id: 'EX-GONE', notDone: 2 }] }),
+    session('old', '2025-03-01', { exercises: [{ id: 'EX-SQ-BB', sets: [[5, lb(200)]] }, { id: 'EX-ROW', sets: [[10, lb(80)]] }] }),
+  ];
+
+  assert.deepEqual(WorkoutReports.exerciseChoices(sessions, LIBRARY), [
+    { id: 'EX-SQ-BB', title: 'Barbell Squat' },
+    { id: 'EX-ROW', title: 'Cable Row' },
+    { id: 'EX-GONE', title: 'EX-GONE' }, /* the test sessions save the ID as the name */
+  ]);
+});
+
+test('the category filters offer the library’s values that an exercise in History has, in the library’s order', () => {
+  const library = { ...LIBRARY, attributes: {
+    movement: ['squat', 'hinge', 'lunge', 'push', 'pull'],
+    body_primary: ['legs', 'glutes', 'chest', 'back', 'core'],
+    equipment: ['barbell', 'dumbbell', 'cable', 'bench', 'band'],
+  } };
+  const sessions = [
+    session('a', '2026-11-20', { exercises: [{ id: 'EX-ROW', sets: [[10, lb(80)]] }, { id: 'EX-LU-DB', notDone: 2 }, { id: 'EX-GONE', notDone: 1 }] }),
+    session('b', '2025-03-01', { exercises: [{ id: 'EX-SQ-BB', sets: [[5, lb(200)]] }] }),
+  ];
+
+  assert.deepEqual(WorkoutReports.categoryChoices(sessions, library), {
+    movements: ['squat', 'lunge', 'pull'],
+    bodyParts: ['legs', 'glutes', 'back'],
+    equipment: ['barbell', 'dumbbell', 'cable', 'bench'],
+  });
 });

@@ -44,17 +44,53 @@
     return (span.start == null || session.localDate >= span.start) && (span.end == null || session.localDate <= span.end);
   }
 
-  /* What the matching sessions add up to. Status is the whole session's: abandoned counts as partial, and the work
-     done in partial sessions counts. Sets: done sets. Reps: as entered. Volume: weight × reps for sets with a weight,
-     not doubled for one-sided exercises; band and unweighted sets are left out, and counted in leftOutOfVolume.
-     Training time: the sum of trainingMs. */
-  function totals(sessions){
+  /* The category filters, each with the library attribute it reads. Body part is body_primary only. */
+  var CATEGORIES = [{ key: 'movements', attribute: 'movement' }, { key: 'bodyParts', attribute: 'body_primary' },
+    { key: 'equipment', attribute: 'equipment' }];
+  function chosen(filters, key){ return !!filters && !!filters[key] && filters[key].length > 0; }
+  function byExercise(filters){
+    return chosen(filters, 'exercises') || CATEGORIES.some(function(c){ return chosen(filters, c.key); });
+  }
+  function libraryEntry(library, id){
+    var list = (library && library.exercises) || [];
+    for(var i = 0; i < list.length; i++) if(list[i].id === id) return list[i];
+    return null;
+  }
+  /* A library attribute as a list, as movement is one value and the others several */
+  function attributeValues(entry, attribute){ return [].concat(entry[attribute]); }
+  /* Several values in one filter mean any of them; none chosen matches everything */
+  function anyOf(values, choice){
+    return !choice || !choice.length || values.some(function(v){ return choice.indexOf(v) !== -1; });
+  }
+  /* Every exercise-level filter must match this one exercise. Categories come from the library, so its corrections
+     apply to old sessions; an exercise it doesn't have matches no category. */
+  function exerciseMatches(ex, filters, library){
+    if(!anyOf([ex.exerciseId], filters.exercises)) return false;
+    var categories = CATEGORIES.filter(function(c){ return chosen(filters, c.key); });
+    if(!categories.length) return true;
+    var entry = libraryEntry(library, ex.exerciseId);
+    return !!entry && categories.every(function(c){ return anyOf(attributeValues(entry, c.attribute), filters[c.key]); });
+  }
+  /* The exercises of a session whose work counts: all of them, or with exercise-level filters, the matching ones */
+  function countedExercises(session, filters, library){
+    if(!byExercise(filters)) return session.exercises;
+    return session.exercises.filter(function(ex){ return exerciseMatches(ex, filters, library); });
+  }
+  function hasDoneSet(exercises){
+    return exercises.some(function(ex){ return ex.sets.some(function(set){ return set.done; }); });
+  }
+
+  /* What the matching sessions add up to, as section 7 of the spec defines each total. Time is trainingMs, or with an
+     exercise-level filter, matchingSetsMs (the counted sets' durations) and setsWithoutTime (those with none). */
+  function totals(sessions, filters, library){
+    var exerciseLevel = byExercise(filters);
     var t = { sessions: sessions.length, completed: 0, partial: 0, sets: 0, reps: 0, volumeLb: 0,
-      leftOutOfVolume: { band: 0, unweighted: 0 }, trainingMs: 0 };
+      leftOutOfVolume: { band: 0, unweighted: 0 } };
+    if(exerciseLevel){ t.matchingSetsMs = 0; t.setsWithoutTime = 0; } else t.trainingMs = 0;
     sessions.forEach(function(s){
       if(s.status === 'completed') t.completed++; else t.partial++;
-      t.trainingMs += s.trainingMs;
-      s.exercises.forEach(function(ex){
+      if(!exerciseLevel) t.trainingMs += s.trainingMs;
+      countedExercises(s, filters, library).forEach(function(ex){
         ex.sets.forEach(function(set){
           if(!set.done) return;
           var reps = typeof set.reps === 'number' ? set.reps : 0; /* older sessions can hold a done set without reps */
@@ -63,24 +99,23 @@
           if(set.load && set.load.type === 'weight') t.volumeLb += set.load.lb * reps;
           else if(set.load && set.load.type === 'band') t.leftOutOfVolume.band++;
           else t.leftOutOfVolume.unweighted++;
+          if(!exerciseLevel) return;
+          if(typeof set.durationMs === 'number') t.matchingSetsMs += set.durationMs; else t.setsWithoutTime++;
         });
       });
     });
     return t;
   }
 
-  /* Plan filters apply to whole sessions: several plans mean any of them, and none chosen means every plan */
-  function inPlans(session, plans){
-    return !plans || !plans.length || plans.indexOf(session.planId) !== -1;
-  }
-
-  /* sessions: History's sessions (storage's list, newest first). span: a range() result that is ok.
-     filters: { plans: [planId, ...] }, or nothing for no filter.
-     -> { sessions, totals }: the sessions in the range and filters, in the order given, and their totals. */
-  function report(sessions, span, filters){
-    var plans = filters && filters.plans;
-    var matching = sessions.filter(function(s){ return inRange(s, span) && inPlans(s, plans); });
-    return { sessions: matching, totals: totals(matching) };
+  /* sessions: newest first. span: an ok range(). filters: { plans, exercises, movements, bodyParts, equipment }, lists
+     where empty means unused. library: the exercise library, or null. -> { sessions, totals, byExercise }.
+     Plans apply to whole sessions; with an exercise-level filter, a session needs a done set from a matching exercise. */
+  function report(sessions, span, filters, library){
+    var plans = filters && filters.plans, exerciseLevel = byExercise(filters);
+    var matching = sessions.filter(function(s){
+      return inRange(s, span) && anyOf([s.planId], plans) && (!exerciseLevel || hasDoneSet(countedExercises(s, filters, library)));
+    });
+    return { sessions: matching, totals: totals(matching, filters, library), byExercise: exerciseLevel };
   }
 
   /* The plans the plan filter offers: each plan in History once, whatever the range, sorted by name.
@@ -95,8 +130,47 @@
       seen[s.planId] = true;
       choices.push({ id: s.planId, title: Object.prototype.hasOwnProperty.call(current, s.planId) ? current[s.planId] : s.planTitle });
     });
-    return choices.sort(function(a, b){ return a.title.localeCompare(b.title) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0); });
+    return choices.sort(byTitle);
   }
 
-  return { range: range, report: report, planChoices: planChoices };
+  function byTitle(a, b){ return a.title.localeCompare(b.title) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0); }
+
+  /* Each exercise in any session in History, once, newest first (sessions are newest first) */
+  function historyExercises(sessions){
+    var seen = {}, list = [];
+    sessions.forEach(function(s){
+      s.exercises.forEach(function(ex){
+        if(Object.prototype.hasOwnProperty.call(seen, ex.exerciseId)) return;
+        seen[ex.exerciseId] = true;
+        list.push(ex);
+      });
+    });
+    return list;
+  }
+
+  /* The exercises the exercise filter offers: each exercise in History once, whatever the range, sorted by name.
+     Named from the library, so its corrections show, or by the name its newest session saved if the library lacks it.
+     -> [{ id, title }] */
+  function exerciseChoices(sessions, library){
+    return historyExercises(sessions).map(function(ex){
+      var entry = libraryEntry(library, ex.exerciseId);
+      return { id: ex.exerciseId, title: entry ? entry.name : ex.name };
+    }).sort(byTitle);
+  }
+
+  /* The values the category filters offer: those in the library's attribute lists, in its order, that at least one
+     exercise in History has. -> { movements, bodyParts, equipment } */
+  function categoryChoices(sessions, library){
+    var entries = historyExercises(sessions).map(function(ex){ return libraryEntry(library, ex.exerciseId); })
+      .filter(function(entry){ return entry; });
+    var attributes = (library && library.attributes) || {}, offered = {};
+    CATEGORIES.forEach(function(c){
+      offered[c.key] = (attributes[c.attribute] || []).filter(function(value){
+        return entries.some(function(entry){ return attributeValues(entry, c.attribute).indexOf(value) !== -1; });
+      });
+    });
+    return offered;
+  }
+
+  return { range: range, report: report, planChoices: planChoices, exerciseChoices: exerciseChoices, categoryChoices: categoryChoices };
 });

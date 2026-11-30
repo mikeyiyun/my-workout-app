@@ -49,6 +49,18 @@ const RETIRED = [
   session('arms-sep', '2026-09-20', 'completed', 1800000, [[10, lb(20)]], 'PL-0099', 'Old Arms'),
 ];
 
+/* For the exercise filters: a barbell squat (one set with no recorded time) beside a dumbbell bench press */
+const MIXED = (() => {
+  const s = session('mixed', '2026-11-27', 'completed', 3000000, []);
+  s.exercises = [
+    { exerciseId: 'EX-0001', name: 'Barbell Back Squat', target: { sets: 3, reps: 5 }, sets: [
+      { done: true, reps: 5, load: lb(200), durationMs: 40000 }, { done: true, reps: 5, load: lb(200), durationMs: null }] },
+    { exerciseId: 'EX-0007', name: 'Dumbbell Bench Press', target: { sets: 3, reps: 8 }, sets: [
+      { done: true, reps: 8, load: lb(50), durationMs: 35000 }, { done: true, reps: 8, load: lb(50), durationMs: 35000 }] },
+  ];
+  return s;
+})();
+
 async function main() {
   const { base, stop } = await serve();
   const browser = await chromium.launch();
@@ -67,8 +79,9 @@ async function main() {
     };
   }), list);
 
-  async function device({ preview = 'history', colorScheme = 'light', extra = [] } = {}) {
+  async function device({ preview = 'history', colorScheme = 'light', extra = [], noLibrary = false } = {}) {
     const context = await browser.newContext({ locale: 'en-US', timezoneId: TIME_ZONE, viewport: { width: 375, height: 800 }, colorScheme });
+    if (noLibrary) await context.route('**/library/catalog.json', (route) => route.fulfill({ status: 503, body: 'down' }));
     const page = await context.newPage();
     page.on('pageerror', (e) => { throw e; });
     await page.clock.setFixedTime(NOW);
@@ -161,7 +174,7 @@ async function main() {
   await check('the plan filter offers History’s plans; one or several narrow the totals and list; filters show, each removable, with Clear all', async () => {
     const { context, page } = await device({ extra: RETIRED });
     await reports(page);
-    const filter = page.locator('.report-filter');
+    const filter = page.locator('.report-filter').first();
     assert.equal(await filter.locator('summary').innerText(), 'Plan · all');
     await filter.locator('summary').click();
     assert.deepEqual(await filter.locator('label').allInnerTexts(), ['Old Arms', 'Pro Tennis Gym Workout']);
@@ -208,6 +221,62 @@ async function main() {
     await context.close();
   });
 
+  const box = (page, name) => page.getByRole('checkbox', { name, exact: true });
+  const openFilter = (page, name) => page.locator('.report-filter summary', { hasText: name }).click();
+
+  await check('exercise filters offer what History holds, must all match the same exercise, and count only its sets and time', async () => {
+    const { context, page } = await device({ extra: [MIXED] });
+    await reports(page);
+    const summaries = await page.locator('.report-filter:not([hidden]) summary').allInnerTexts();
+    assert.deepEqual(summaries, ['Plan · all', 'Exercise · all', 'Movement · all', 'Body part · all', 'Equipment · all']);
+    await openFilter(page, 'Exercise');
+    assert.deepEqual(await page.locator('.report-filter').nth(1).locator('label').allInnerTexts(), ['Barbell Back Squat', 'Dumbbell Bench Press']);
+    await openFilter(page, 'Movement');
+    assert.deepEqual(await page.locator('.report-filter').nth(2).locator('label').allInnerTexts(), ['Squat', 'Push']);
+    await openFilter(page, 'Equipment');
+    assert.deepEqual(await page.locator('.report-filter').nth(4).locator('label').allInnerTexts(), ['Barbell', 'Dumbbell', 'Bench']);
+
+    /* Squat and dumbbell: the barbell squat beside a dumbbell press doesn't qualify */
+    await box(page, 'Squat').check();
+    await box(page, 'Dumbbell').check();
+    await page.getByRole('heading', { name: 'No sessions match' }).waitFor();
+    assert.equal(await page.locator('.filter-chip').count(), 2);
+
+    await page.getByRole('button', { name: 'Remove filter Equipment: Dumbbell' }).click();
+    const text = await totals(page);
+    assert.match(text, /SESSIONS\s+4/i);
+    assert.match(text, /SETS DONE\s+7/i); /* sun 3, wed 1, nov-2 1, mixed 2 */
+    assert.match(text, /TIME IN MATCHING SETS\s+3 min\s+Time in sets is incomplete: 1 set with no recorded time\./i); /* 6 × 30 s + 40 s */
+    assert.doesNotMatch(text, /TRAINING TIME/i);
+
+    await box(page, 'Squat').uncheck();
+    await openFilter(page, 'Body part');
+    await box(page, 'Chest').check();
+    const chest = await totals(page);
+    assert.match(chest, /SESSIONS\s+1/i);
+    assert.match(chest, /VOLUME\s+800 lb/i);
+    assert.match(chest, /TIME IN MATCHING SETS\s+1 min\s*$/im);
+    assert.deepEqual((await listed(page)).map((t) => t.split(' · ')[0]), ['Fri, Nov 27, 2026']);
+
+    await page.getByRole('button', { name: 'Clear all' }).click();
+    assert.match(await totals(page), /TRAINING TIME\s+2 h 55 min/i);
+    assert.equal(await page.locator('.report-filter input:checked').count(), 0);
+    await context.close();
+  });
+
+  await check('without the library, the exercise filters say why they aren’t there, and the range and plan filter still work', async () => {
+    const { context, page } = await device({ extra: RETIRED, noLibrary: true });
+    await reports(page);
+    await page.getByText('The exercise library couldn’t be loaded, so the exercise, movement, body part and equipment filters aren’t available.').waitFor();
+    assert.deepEqual(await page.locator('.report-filter:not([hidden]) summary').allInnerTexts(), ['Plan · all']);
+    await openFilter(page, 'Plan');
+    await box(page, 'Old Arms').check();
+    assert.match(await totals(page), /SESSIONS\s+1/i);
+    await page.getByLabel('Show').selectOption('all');
+    assert.match(await totals(page), /SESSIONS\s+2/i);
+    await context.close();
+  });
+
   await check('with the preview off, there is no switch and no Reports', async () => {
     const { context, page } = await device({ preview: null });
     await page.getByRole('heading', { name: 'History is turned off' }).waitFor();
@@ -220,11 +289,12 @@ async function main() {
 
   for (const colorScheme of ['light', 'dark']) {
     await check(`no sideways scroll at phone widths (${colorScheme})`, async () => {
-      const { context, page } = await device({ colorScheme, extra: RETIRED });
+      const { context, page } = await device({ colorScheme, extra: RETIRED.concat(MIXED) });
       await reports(page);
-      await page.locator('.report-filter summary').click();
-      await page.getByRole('checkbox', { name: 'Old Arms' }).check();
-      await page.getByRole('checkbox', { name: 'Pro Tennis Gym Workout' }).check();
+      for (const summary of await page.locator('.report-filter:not([hidden]) summary').all()) await summary.click();
+      for (const name of ['Old Arms', 'Pro Tennis Gym Workout', 'Dumbbell Bench Press', 'Push', 'Shoulders', 'Chest', 'Bench']) {
+        if (await box(page, name).count()) await box(page, name).check();
+      }
       for (const width of [320, 340, 365, 375, 414]) {
         await page.setViewportSize({ width, height: 800 });
         assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `sideways scroll at ${width}px`);

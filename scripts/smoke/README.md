@@ -36,4 +36,7 @@ session opening and Back returning to Reports with the same range, a deletion sh
 The plan filter offers History's plans (a retired one by its saved title), one or several narrow the totals and list, a plan
 with no sessions in the range says so, the filters in use are shown with each removable and Clear all, and they stay
 through a session's details and back.
+The exercise, movement, body part and equipment filters offer what History holds, must all match the same exercise,
+and count only its sets, with Time in matching sets and its note when a set has no recorded time; without the library
+they say why they aren't available, while the range and plan filter still work.
 It checks there is no sideways scroll at phone widths in light and dark; with `SHOTS=<folder>` it also saves screenshots.
