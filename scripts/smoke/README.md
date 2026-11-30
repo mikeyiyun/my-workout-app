@@ -33,4 +33,7 @@ A session deleted here stays deleted unless Bring back deleted sessions is ticke
 `reports.smoke.js` checks Reports on History: the Sessions / Reports switch, this month by default, this week from
 Monday, all time and custom dates (an empty range, and a start after the end), the totals and volume note, a listed
 session opening and Back returning to Reports with the same range, a deletion showing in the totals, and the preview off.
+The plan filter offers History's plans (a retired one by its saved title), one or several narrow the totals and list, a plan
+with no sessions in the range says so, the filters in use are shown with each removable and Clear all, and they stay
+through a session's details and back.
 It checks there is no sideways scroll at phone widths in light and dark; with `SHOTS=<folder>` it also saves screenshots.

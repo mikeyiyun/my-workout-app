@@ -106,3 +106,20 @@ h4{margin:8px 0 2px;font-size:.9rem}
 .report-totals dd.total-note{font-size:.85rem;font-weight:500;line-height:1.35}
 .report-totals div:has(.total-note){grid-column:1/-1} /* the whole row, however many columns fit */
 .report-range select,.report-range input{font-size:16px;font-weight:500;text-transform:none;letter-spacing:normal} /* 16px or more, so iPhone doesn't zoom in */
+/* Reports filters: a choice per filter, and the filters in use, each removable */
+.report-filter{margin:0 0 6px;border-top:1px solid var(--line)}
+.report-filter summary{gap:6px}
+.report-filter summary::after{content:"▸";margin-left:auto;color:var(--accent)}
+.report-filter[open] summary::after{content:"▾"}
+.filter-options{display:flex;flex-direction:column;margin:0 0 8px;padding:0;border:0}
+.filter-options .done-check{white-space:normal;line-height:1.3}
+.filter-options .done-check input{flex:0 0 auto}
+.visually-hidden{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+.active-filters{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin:12px 0}
+.active-filters p{margin:0;font-weight:600}
+.active-filters ul{display:contents;list-style:none}
+.active-filters li{display:contents}
+.filter-chip{display:inline-flex;align-items:center;max-width:100%;min-height:44px;padding:6px 14px;border:1px solid var(--accent);border-radius:999px;background:var(--surface2);color:var(--ink);font:inherit;font-weight:600;text-align:left;overflow-wrap:anywhere;cursor:pointer}
+.filter-chip span{margin-left:4px;color:var(--accent);font-weight:800}
+.active-filters .pill-btn{margin-top:0}
+.filter-chip:focus-visible,.report-filter summary:focus-visible{outline:3px solid var(--accent);outline-offset:2px}

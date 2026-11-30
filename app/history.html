@@ -10,7 +10,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="apple-mobile-web-app-title" content="Tennis Gym">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="site.css?v=8">
+<link rel="stylesheet" href="site.css?v=9">
 </head>
 <body>
 <main class="wrap">
@@ -49,12 +49,12 @@
     </section>
   </template>
 </main>
-<script src="storage.js?v=8"></script>
-<script src="session.js?v=8"></script>
-<script src="backup.js?v=8"></script>
-<script src="reports.js?v=8"></script>
-<script src="preview.js?v=8"></script>
-<script src="plan.js?v=8"></script>
+<script src="storage.js?v=9"></script>
+<script src="session.js?v=9"></script>
+<script src="backup.js?v=9"></script>
+<script src="reports.js?v=9"></script>
+<script src="preview.js?v=9"></script>
+<script src="plan.js?v=9"></script>
 <script>var pagePreview = WorkoutPreview.page();</script>
 <script>
 /* The History list (sessions newest first) and one session's details (#session=<id>), read from this device */
@@ -116,8 +116,9 @@
   }
 
   /* Reports: the sessions in a date range and their totals (reports.js works them out), read afresh from History
-     each time the view is shown, so corrections and deletions show. The range chosen stays while the page is open. */
+     each time the view is shown, so corrections and deletions show. The range and filters chosen stay while the page is open. */
   var reportChoice = { kind: 'month' };
+  var reportFilters = { plans: [] }; /* plan IDs; none chosen means every plan */
   var RANGES = [['week', 'This week'], ['month', 'This month'], ['year', 'This year'], ['all', 'All time'], ['custom', 'Custom dates']];
   function plainDate(text, withYear){
     return new Date(text + 'T12:00:00Z').toLocaleDateString(undefined, { timeZone: 'UTC', day: 'numeric', month: 'short', year: withYear ? 'numeric' : undefined });
@@ -140,11 +141,16 @@
     return 'Weight × reps, counted once for one-arm and one-leg exercises. Band sets and sets with no weight aren’t included'
       + (parts.length ? ': ' + parts.join(' and ') + ' left out.' : '.');
   }
-  function renderReports(sessions){
+  /* planIndex: the plan index for plans' current titles, or null if it couldn't load */
+  function renderReports(sessions, planIndex){
     holder.textContent = '';
+    var plans = WorkoutReports.planChoices(sessions, planIndex), planTitles = {};
+    plans.forEach(function(p){ planTitles[p.id] = p.title; });
+    /* A plan whose sessions have all been deleted is no longer offered, so it stops filtering */
+    reportFilters.plans = reportFilters.plans.filter(function(id){ return Object.prototype.hasOwnProperty.call(planTitles, id); });
     var picker = holder.appendChild(el('section', 'card session-item'));
     picker.setAttribute('aria-labelledby', 'rangeHeading');
-    picker.appendChild(el('h3', null, 'Date range')).id = 'rangeHeading';
+    picker.appendChild(el('h3', null, 'Date range and filters')).id = 'rangeHeading';
     var fields = picker.appendChild(el('div', 'filters report-range'));
     function field(text, control){
       var label = fields.appendChild(el('label', null, text));
@@ -158,8 +164,52 @@
     var start = el('input'), end = el('input');
     start.type = end.type = 'date';
     var startField = field('From', start), endField = field('To (included)', end);
+    /* Plan: a choice of the plans in History. Several mean any of them. */
+    var planFilter = picker.appendChild(el('details', 'report-filter'));
+    var planSummary = planFilter.appendChild(el('summary'));
+    var planBoxes = planFilter.appendChild(el('fieldset', 'filter-options'));
+    planBoxes.appendChild(el('legend', 'visually-hidden', 'Plans to include'));
+    var boxes = plans.map(function(p){
+      var label = planBoxes.appendChild(el('label', 'done-check'));
+      var box = label.appendChild(el('input'));
+      box.type = 'checkbox'; box.value = p.id;
+      label.appendChild(document.createTextNode(p.title));
+      box.addEventListener('change', function(){
+        reportFilters.plans = boxes.filter(function(b){ return b.checked; }).map(function(b){ return b.value; });
+        draw();
+      });
+      return box;
+    });
+    if(!plans.length) planFilter.hidden = true;
+    if(reportFilters.plans.length) planFilter.open = true;
     var results = holder.appendChild(el('div'));
     results.setAttribute('aria-live', 'polite');
+    /* The filters in use, each with its label and a way to remove it. Exercise-level filters join this list. */
+    function activeFilters(){
+      return reportFilters.plans.map(function(id){
+        return { kind: 'Plan', label: planTitles[id], remove: function(){ reportFilters.plans = reportFilters.plans.filter(function(p){ return p !== id; }); } };
+      });
+    }
+    /* After a filter is removed its button is gone, so focus moves to the next one, or to Clear all, or to the filter */
+    function renderActiveFilters(active, focusAt){
+      var bar = results.appendChild(el('section', 'active-filters'));
+      bar.setAttribute('aria-label', 'Filters in use');
+      bar.appendChild(el('p', 'muted', 'Showing only:'));
+      var list = bar.appendChild(el('ul'));
+      var chips = active.map(function(f, i){
+        var chip = list.appendChild(el('li')).appendChild(button('filter-chip', f.kind + ': ' + f.label, function(){
+          f.remove(); draw(i);
+        }));
+        chip.setAttribute('aria-label', 'Remove filter ' + f.kind + ': ' + f.label);
+        chip.appendChild(el('span', null, ' ×')).setAttribute('aria-hidden', 'true');
+        return chip;
+      });
+      var clear = bar.appendChild(button('pill-btn', 'Clear all', function(){
+        active.forEach(function(f){ f.remove(); });
+        draw(-1);
+      }));
+      if(focusAt != null && focusAt >= 0) (chips[Math.min(focusAt, chips.length - 1)] || clear).focus();
+    }
     /* Custom dates start as the range shown before (this month after All time), so switching to them changes nothing */
     kind.addEventListener('change', function(){
       if(kind.value === 'custom'){
@@ -172,14 +222,20 @@
     [start, end].forEach(function(input){
       input.addEventListener('change', function(){ reportChoice = { kind: 'custom', start: start.value, end: end.value }; draw(); });
     });
-    function draw(){
+    /* focusAt: after a filter was removed, the place in the list to move focus to; -1 after Clear all */
+    function draw(focusAt){
+      boxes.forEach(function(b){ b.checked = reportFilters.plans.indexOf(b.value) !== -1; });
+      planSummary.textContent = 'Plan' + (reportFilters.plans.length ? ' · ' + reportFilters.plans.length + ' chosen' : ' · all');
       var custom = reportChoice.kind === 'custom';
       startField.hidden = endField.hidden = !custom;
       if(custom){ start.value = reportChoice.start || ''; end.value = reportChoice.end || ''; }
       results.textContent = '';
+      var active = activeFilters();
+      if(active.length) renderActiveFilters(active, focusAt);
+      else if(focusAt != null) planSummary.focus();
       var span = WorkoutReports.range(reportChoice, Date.now(), deviceTimeZone()); /* read on each draw, so a page left open past midnight moves on */
       if(!span.ok){ results.appendChild(el('p', 'notice problem', span.reason + ' No report is shown until then.')).setAttribute('role', 'alert'); return; }
-      var report = WorkoutReports.report(sessions, span), t = report.totals;
+      var report = WorkoutReports.report(sessions, span, reportFilters), t = report.totals;
       var summary = results.appendChild(el('section', 'card session-item'));
       summary.setAttribute('aria-labelledby', 'totalsHeading');
       summary.appendChild(el('h3', null, rangeText(span))).id = 'totalsHeading';
@@ -196,12 +252,13 @@
       total('Volume', number(t.volumeLb) + ' lb', volumeNote(t.leftOutOfVolume));
       total('Training time', totalTime(t.trainingMs));
       summary.appendChild(el('p', 'muted', 'Partial sessions count too, timed-out ones included.'));
-      results.appendChild(el('h2', null, 'Sessions in this range'));
+      results.appendChild(el('h2', null, active.length ? 'Matching sessions' : 'Sessions in this range'));
       if(report.sessions.length) results.appendChild(sessionList(report.sessions));
       else{
         var none = results.appendChild(el('section', 'card empty-state'));
-        none.appendChild(el('h3', null, 'No sessions in this range'));
-        none.appendChild(el('p', null, sessions.length ? 'Choose a longer range to see more of your history.' : 'Sessions you finish will show up here. They’re kept on this device.'));
+        none.appendChild(el('h3', null, active.length ? 'No sessions match' : 'No sessions in this range'));
+        none.appendChild(el('p', null, active.length ? 'No sessions in this range match the filters. Choose a longer range, or remove a filter.'
+          : sessions.length ? 'Choose a longer range to see more of your history.' : 'Sessions you finish will show up here. They’re kept on this device.'));
       }
     }
     draw();
@@ -757,7 +814,12 @@
   function readList(){
     return readSessions(function(sessions){ renderList(sessions); holder.insertBefore(renderBackup(), holder.firstChild); });
   }
-  function readReports(){ return readSessions(renderReports); }
+  /* Reports names plans by their current titles, so it waits for the plan index, and does without it if it can't load */
+  function readReports(){
+    return pagePreview.planIndex.then(null, function(){ return null; }).then(function(index){
+      return readSessions(function(sessions){ renderReports(sessions, index); });
+    });
+  }
   /* Sessions or Reports, the two views the switch at the top moves between */
   function onReports(){ return location.hash === '#reports'; }
   var viewSwitch = document.getElementById('viewSwitch');

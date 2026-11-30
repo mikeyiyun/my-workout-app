@@ -69,12 +69,34 @@
     return t;
   }
 
+  /* Plan filters apply to whole sessions: several plans mean any of them, and none chosen means every plan */
+  function inPlans(session, plans){
+    return !plans || !plans.length || plans.indexOf(session.planId) !== -1;
+  }
+
   /* sessions: History's sessions (storage's list, newest first). span: a range() result that is ok.
-     -> { sessions, totals }: the sessions in the range, in the order given, and their totals. */
-  function report(sessions, span){
-    var matching = sessions.filter(function(s){ return inRange(s, span); });
+     filters: { plans: [planId, ...] }, or nothing for no filter.
+     -> { sessions, totals }: the sessions in the range and filters, in the order given, and their totals. */
+  function report(sessions, span, filters){
+    var plans = filters && filters.plans;
+    var matching = sessions.filter(function(s){ return inRange(s, span) && inPlans(s, plans); });
     return { sessions: matching, totals: totals(matching) };
   }
 
-  return { range: range, report: report };
+  /* The plans the plan filter offers: each plan in History once, whatever the range, sorted by name.
+     sessions: newest first. index: the plan index (library/plans.json), or null if it couldn't load.
+     A plan is named by its current title in the index, or, once retired from it, by the title its newest session saved.
+     -> [{ id, title }] */
+  function planChoices(sessions, index){
+    var current = {}, seen = {}, choices = [];
+    ((index && index.plans) || []).forEach(function(plan){ current[plan.id] = plan.title; });
+    sessions.forEach(function(s){
+      if(Object.prototype.hasOwnProperty.call(seen, s.planId)) return;
+      seen[s.planId] = true;
+      choices.push({ id: s.planId, title: Object.prototype.hasOwnProperty.call(current, s.planId) ? current[s.planId] : s.planTitle });
+    });
+    return choices.sort(function(a, b){ return a.title.localeCompare(b.title) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0); });
+  }
+
+  return { range: range, report: report, planChoices: planChoices };
 });

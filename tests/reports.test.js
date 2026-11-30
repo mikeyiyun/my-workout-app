@@ -6,9 +6,10 @@ const WorkoutReports = require('../app/reports.js');
 const NOW = Date.UTC(2026, 10, 29, 15, 30);
 
 /* A session record (session.js) on a local date. sets: [reps, load, durationMs] for each done set; notDone: sets not done. */
-function session(id, localDate, { status = 'completed', trainingMs = 0, exercises = [], startedAt = localDate + 'T12:00:00.000Z', timeZone = 'UTC' } = {}) {
+function session(id, localDate, { status = 'completed', trainingMs = 0, exercises = [], startedAt = localDate + 'T12:00:00.000Z', timeZone = 'UTC',
+  planId = 'PL-0001', planTitle = 'Pro Tennis Gym Workout' } = {}) {
   return {
-    formatVersion: 1, id, planId: 'PL-0001', planTitle: 'Pro Tennis Gym Workout',
+    formatVersion: 1, id, planId, planTitle,
     startedAt, endedAt: startedAt, timeZone, localDate, endedBy: status === 'abandoned' ? 'timeout' : 'finish', status,
     trainingMs, warmupMs: 0, cooldownMs: 0,
     exercises: exercises.map(({ id: exerciseId = 'EX-0001', sets = [], notDone = 0 }) => ({
@@ -215,4 +216,58 @@ test('a custom range needs both dates, real ones, with the start not after the e
 test('a week can run across the end of a month and of a year', () => {
   const thursday = Date.UTC(2026, 11, 31, 12); /* Thursday 31 December 2026 */
   assert.deepEqual(WorkoutReports.range({ kind: 'week' }, thursday, 'UTC'), { ok: true, start: '2026-12-28', end: '2027-01-03' });
+});
+
+/* Filters: { plans: [planId, ...] }, applied to whole sessions */
+const legs = (id, localDate, more = {}) => session(id, localDate, { planId: 'PL-0002', planTitle: 'Legs', ...more });
+const core = (id, localDate, more = {}) => session(id, localDate, { planId: 'PL-0003', planTitle: 'Core', ...more });
+
+test('a plan filter keeps only the sessions of that plan, and the totals are theirs alone', () => {
+  const sessions = [
+    legs('legs-2', '2026-11-20', { trainingMs: 1000, exercises: [{ sets: [[5, lb(100)]] }] }),
+    session('tennis', '2026-11-18', { trainingMs: 5000, exercises: [{ sets: [[8, lb(50)]] }] }),
+    legs('legs-1', '2026-11-02', { status: 'partial', trainingMs: 2000, exercises: [{ sets: [[10, null]] }] }),
+  ];
+
+  const result = WorkoutReports.report(sessions, NOVEMBER, { plans: ['PL-0002'] });
+
+  assert.deepEqual(ids(result), ['legs-2', 'legs-1']);
+  assert.deepEqual(result.totals, {
+    sessions: 2, completed: 1, partial: 1, sets: 2, reps: 15, volumeLb: 500,
+    leftOutOfVolume: { band: 0, unweighted: 1 }, trainingMs: 3000,
+  });
+});
+
+test('several plans mean any of them, and choosing none means every plan', () => {
+  const sessions = [legs('legs', '2026-11-20'), session('tennis', '2026-11-18'), core('core', '2026-11-10')];
+
+  assert.deepEqual(ids(WorkoutReports.report(sessions, NOVEMBER, { plans: ['PL-0003', 'PL-0002'] })), ['legs', 'core']);
+  assert.deepEqual(ids(WorkoutReports.report(sessions, NOVEMBER, { plans: [] })), ['legs', 'tennis', 'core']);
+});
+
+test('a plan with no sessions in the range adds up to nothing, while its sessions elsewhere stay out', () => {
+  const sessions = [legs('legs-oct', '2026-10-20'), session('tennis', '2026-11-18', { exercises: [{ sets: [[8, lb(50)]] }] })];
+
+  const result = WorkoutReports.report(sessions, NOVEMBER, { plans: ['PL-0002'] });
+
+  assert.deepEqual(result.sessions, []);
+  assert.deepEqual([result.totals.sessions, result.totals.sets, result.totals.volumeLb], [0, 0, 0]);
+});
+
+test('the plan filter offers each plan in History once, by its current title, or its saved title once retired', () => {
+  const index = { plans: [{ id: 'PL-0001', title: 'Pro Tennis Gym Workout' }, { id: 'PL-0002', title: 'Leg Day' }, { id: 'PL-0009', title: 'Never followed' }] };
+  const sessions = [ /* newest first */
+    legs('legs-new', '2026-11-20', { planTitle: 'Legs' }),
+    session('retired-new', '2026-11-12', { planId: 'PL-0005', planTitle: 'Arms, renamed' }),
+    session('tennis', '2026-11-11'),
+    session('retired-old', '2025-03-12', { planId: 'PL-0005', planTitle: 'Arms' }),
+  ];
+
+  assert.deepEqual(WorkoutReports.planChoices(sessions, index), [
+    { id: 'PL-0005', title: 'Arms, renamed' },
+    { id: 'PL-0002', title: 'Leg Day' },
+    { id: 'PL-0001', title: 'Pro Tennis Gym Workout' },
+  ]);
+  /* Without the plan index (offline, say), the saved titles name every plan */
+  assert.deepEqual(WorkoutReports.planChoices(sessions, null).map((p) => p.title), ['Arms, renamed', 'Legs', 'Pro Tennis Gym Workout']);
 });

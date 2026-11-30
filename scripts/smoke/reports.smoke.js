@@ -24,10 +24,10 @@ function serve() {
 }
 
 /* sets: [reps, load] for each done set */
-function session(id, localDate, status, trainingMs, sets) {
+function session(id, localDate, status, trainingMs, sets, planId = 'PL-0001', planTitle = 'Pro Tennis Gym Workout') {
   const startedAt = localDate + 'T18:05:00.000Z';
   return {
-    formatVersion: 1, id, planId: 'PL-0001', planTitle: 'Pro Tennis Gym Workout',
+    formatVersion: 1, id, planId, planTitle,
     startedAt, endedAt: startedAt, timeZone: TIME_ZONE, localDate, endedBy: status === 'abandoned' ? 'timeout' : 'finish', status,
     trainingMs, warmupMs: 0, cooldownMs: 0,
     exercises: [{ exerciseId: 'EX-0001', name: 'Barbell Back Squat', target: { sets: 3, reps: 6 },
@@ -42,6 +42,11 @@ const SESSIONS = [
   session('wed', '2026-11-25', 'abandoned', 1500000, [[10, { type: 'band', level: 'Medium' }]]),
   session('nov-2', '2026-11-02', 'partial', 2400000, [[5, lb(100)]]), /* 500 lb */
   session('oct', '2026-10-31', 'completed', 4000000, [[6, lb(100)]]), /* 600 lb */
+];
+/* For the plan filter: a plan no longer in the plan index, named by its saved title */
+const RETIRED = [
+  session('arms-nov', '2026-11-20', 'completed', 1800000, [[10, lb(20)], [10, lb(20)]], 'PL-0099', 'Old Arms'), /* 400 lb */
+  session('arms-sep', '2026-09-20', 'completed', 1800000, [[10, lb(20)]], 'PL-0099', 'Old Arms'),
 ];
 
 async function main() {
@@ -62,14 +67,14 @@ async function main() {
     };
   }), list);
 
-  async function device({ preview = 'history', colorScheme = 'light' } = {}) {
+  async function device({ preview = 'history', colorScheme = 'light', extra = [] } = {}) {
     const context = await browser.newContext({ locale: 'en-US', timezoneId: TIME_ZONE, viewport: { width: 375, height: 800 }, colorScheme });
     const page = await context.newPage();
     page.on('pageerror', (e) => { throw e; });
     await page.clock.setFixedTime(NOW);
     await page.goto(base + 'library/plans.json'); /* same origin, no app script running */
     await page.evaluate((preview) => { if (preview) localStorage.setItem('workout:preview', preview); }, preview);
-    await putRecords(page, SESSIONS);
+    await putRecords(page, SESSIONS.concat(extra));
     await page.goto(base + 'history.html');
     return { context, page };
   }
@@ -153,6 +158,56 @@ async function main() {
     await context.close();
   });
 
+  await check('the plan filter offers History’s plans; one or several narrow the totals and list; filters show, each removable, with Clear all', async () => {
+    const { context, page } = await device({ extra: RETIRED });
+    await reports(page);
+    const filter = page.locator('.report-filter');
+    assert.equal(await filter.locator('summary').innerText(), 'Plan · all');
+    await filter.locator('summary').click();
+    assert.deepEqual(await filter.locator('label').allInnerTexts(), ['Old Arms', 'Pro Tennis Gym Workout']);
+    assert.equal(await page.locator('.active-filters').count(), 0);
+    assert.match(await totals(page), /SESSIONS\s+4/i);
+
+    await page.getByRole('checkbox', { name: 'Old Arms' }).check();
+    assert.match(await totals(page), /SESSIONS\s+1\s+1 completed · 0 partial/i);
+    assert.match(await totals(page), /VOLUME\s+400 lb/i);
+    assert.deepEqual((await listed(page)).map((t) => t.split(' · ')[0]), ['Fri, Nov 20, 2026']);
+    assert.equal(await filter.locator('summary').innerText(), 'Plan · 1 chosen');
+    assert.equal(await page.getByRole('heading', { name: 'Matching sessions' }).count(), 1);
+
+    await page.getByRole('checkbox', { name: 'Pro Tennis Gym Workout' }).check();
+    assert.match(await totals(page), /SESSIONS\s+4/i);
+    assert.equal(await page.locator('.filter-chip').count(), 2);
+
+    await page.getByRole('button', { name: 'Remove filter Plan: Old Arms' }).click();
+    assert.match(await totals(page), /SESSIONS\s+3/i);
+    assert.equal(await page.getByRole('checkbox', { name: 'Old Arms' }).isChecked(), false);
+    assert.equal(await page.evaluate(() => document.activeElement.getAttribute('aria-label')), 'Remove filter Plan: Pro Tennis Gym Workout');
+
+    /* A plan with no sessions in the range */
+    await page.getByRole('checkbox', { name: 'Pro Tennis Gym Workout' }).uncheck();
+    await page.getByRole('checkbox', { name: 'Old Arms' }).check();
+    await page.getByLabel('Show').selectOption('week');
+    await page.getByRole('heading', { name: 'No sessions match' }).waitFor();
+    assert.match(await totals(page), /SESSIONS\s+0/i);
+
+    await page.getByRole('button', { name: 'Clear all' }).click();
+    assert.equal(await page.locator('.active-filters').count(), 0);
+    assert.match(await totals(page), /SESSIONS\s+2/i);
+    assert.equal(await page.evaluate(() => document.activeElement.tagName), 'SUMMARY');
+
+    /* The filter stays while the page is open: through a session's details and back */
+    await page.getByRole('checkbox', { name: 'Old Arms' }).check();
+    await page.getByLabel('Show').selectOption('all');
+    await page.locator('.session-list a').first().click();
+    await page.getByRole('heading', { name: 'Session', exact: true }).waitFor();
+    await page.getByRole('link', { name: '← History' }).click();
+    await page.locator('.report-totals').waitFor();
+    assert.match(await totals(page), /SESSIONS\s+2/i);
+    assert.equal(await page.locator('.filter-chip').count(), 1);
+    await context.close();
+  });
+
   await check('with the preview off, there is no switch and no Reports', async () => {
     const { context, page } = await device({ preview: null });
     await page.getByRole('heading', { name: 'History is turned off' }).waitFor();
@@ -165,8 +220,11 @@ async function main() {
 
   for (const colorScheme of ['light', 'dark']) {
     await check(`no sideways scroll at phone widths (${colorScheme})`, async () => {
-      const { context, page } = await device({ colorScheme });
+      const { context, page } = await device({ colorScheme, extra: RETIRED });
       await reports(page);
+      await page.locator('.report-filter summary').click();
+      await page.getByRole('checkbox', { name: 'Old Arms' }).check();
+      await page.getByRole('checkbox', { name: 'Pro Tennis Gym Workout' }).check();
       for (const width of [320, 340, 365, 375, 414]) {
         await page.setViewportSize({ width, height: 800 });
         assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `sideways scroll at ${width}px`);
